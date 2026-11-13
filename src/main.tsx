@@ -3,6 +3,7 @@ import './styles/tokens.css';
 import './styles/global.css';
 import './styles/screens.css';
 import { App } from './app/App';
+import { createFrameLoop } from './app/frameLoop';
 import { GameController } from './app/GameController';
 import { AppContext } from './app/store';
 import { createAudioService } from './audio/AudioService';
@@ -32,6 +33,7 @@ async function start(): Promise<void> {
   });
   await controller.boot();
   exposeDebug(controller);
+  createFrameLoop({ tick: (dt) => controller.tick(dt), onError: (e) => console.error(e) }).start();
 
   createRoot(rootEl).render(
     <AppContext.Provider value={{ controller, content, audio, getOverlayRoot: () => rootEl }}>

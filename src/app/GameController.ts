@@ -292,6 +292,11 @@ export class GameController {
     this.emit();
   }
 
+  /** 발견(FIND) 단계 화면을 그리기 위한 현재 숨바꼭질 상태 */
+  peekView(): unknown {
+    return this.peek?.view() ?? null;
+  }
+
   preloadAR(): Promise<void> {
     return this.d.ar ? this.d.ar.preload().catch(() => {}) : Promise.resolve();
   }

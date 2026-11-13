@@ -3,9 +3,26 @@ import { AdventureComplete } from '../ui/AdventureComplete';
 import { AdventureSelect } from '../ui/AdventureSelect';
 import { FriendCard } from '../ui/FriendCard';
 import { Home } from '../ui/Home';
+import { Encounter, PauseOverlay } from '../ui/Encounter';
 import { ModeSelect } from '../ui/ModeSelect';
 import { RewardChoice } from '../ui/RewardChoice';
 import { useApp, useUi } from './store';
+
+function IntroScreen() {
+  const { controller, content } = useApp();
+  const ui = useUi();
+  const ep = content.episodes.find((e) => e.id === ui.save.activeRun?.episodeId);
+  return (
+    <div className="screen" data-testid="intro">
+      <h1 className="title">{ep?.titleKo}</h1>
+      <p className="instruction">{ep?.introKo}</p>
+      <div className="spacer" />
+      <button type="button" className="btn btn-primary" data-testid="primary-action" onClick={() => controller.startTap()}>
+        시작
+      </button>
+    </div>
+  );
+}
 
 /** 단계(phase)에 맞는 화면 하나를 보여 준다. 놀이 중 화면(Encounter)과 정원/보호자는 이후 태스크에서 연결한다. */
 export function App() {
@@ -42,6 +59,24 @@ export function App() {
     case 'REWARD_CHOICE':
       screen = <RewardChoice />;
       break;
+    case 'INTRO':
+      screen = <IntroScreen />;
+      break;
+    case 'FIND':
+    case 'REQUEST':
+    case 'CAPTURE':
+      screen = <Encounter />;
+      break;
+    case 'PAUSED': {
+      const back = ui.app.returnState?.phase;
+      screen = (
+        <>
+          {back === 'FRIEND_CARD' ? <FriendCard /> : back === 'FIND' || back === 'REQUEST' || back === 'CAPTURE' ? <Encounter /> : <IntroScreen />}
+          <PauseOverlay />
+        </>
+      );
+      break;
+    }
     default:
       screen = <div className="screen center"><p className="instruction" data-testid="phase-placeholder">{phase}</p></div>;
   }
@@ -49,7 +84,9 @@ export function App() {
   return (
     <div className="app" ref={root} data-ar={ui.app.mode === 'ar'} data-phase={phase}>
       {screen}
-      {ui.caption && <div className="caption" role="status" data-testid="caption">{ui.caption}</div>}
+      {ui.caption && !['FIND', 'REQUEST', 'CAPTURE'].includes(phase) && (
+        <div className="caption" role="status" data-testid="caption">{ui.caption}</div>
+      )}
     </div>
   );
 }

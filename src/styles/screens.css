@@ -78,3 +78,87 @@
 /* 일시정지 오버레이 */
 .pause-overlay { position: absolute; inset: 0; z-index: 15; background: rgba(255, 248, 238, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: var(--gutter); text-align: center; }
 .pause-overlay .btn { width: 100%; max-width: 320px; }
+
+/* 놀이 중 */
+.encounter { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 12px) calc(var(--gutter) + var(--safe-right)) calc(var(--safe-bottom) + 16px) calc(var(--gutter) + var(--safe-left)); gap: 8px; }
+.hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hud-btn { min-width: var(--touch-min); padding: 0 16px; background: var(--hud); }
+.hud-btn svg { width: 30px; height: 30px; }
+.hud-top .progress-flowers svg { width: 30px; height: 30px; }
+.hud-instruction { background: var(--hud); border-radius: 18px; padding: 8px 14px; min-height: 52px; display: flex; align-items: center; justify-content: center; }
+.stage-slot { flex: 1; min-height: 0; position: relative; }
+.hud-bottom { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--radius-card); background: var(--hud); box-shadow: var(--shadow-toy); }
+.hud-help .btn { min-height: var(--touch-min); font-size: 18px; }
+.encounter[data-phase] .stage-slot { border-radius: var(--radius-card); overflow: hidden; }
+
+/* 2D 무대 */
+.flat-stage { position: absolute; inset: 0; background: linear-gradient(#fdf1ff 0%, var(--mint) 100%); border-radius: var(--radius-card); overflow: hidden; }
+.flat-prop { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--pink); opacity: 0.85; }
+.prop-flower { background: radial-gradient(circle, var(--yellow) 28%, var(--pink) 30%); }
+.prop-bush { background: #8fd3b0; border-radius: 40% 40% 30% 30%; }
+.prop-cloud { background: #fff; width: 80px; }
+.prop-giftbox { background: var(--lavender); border-radius: 12px; }
+.prop-butterfly { background: var(--yellow); width: 36px; height: 36px; }
+.flat-character { position: absolute; bottom: 14%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.flat-character img { display: block; }
+.flat-character.idle { animation: idle 2.8s ease-in-out infinite; }
+@keyframes idle { 50% { transform: translateX(-50%) translateY(-4px) rotate(2deg); } 0%, 100% { transform: translateX(-50%) translateY(0) rotate(-2deg); } }
+.flat-character.pose-peek { opacity: calc(0.35 + 0.65 * var(--exposure, 0.2)); }
+.flat-shadow { width: 90px; height: 14px; border-radius: 50%; background: rgba(73, 53, 79, 0.18); margin-top: -8px; }
+[data-reduced-motion='true'] .flat-character.idle { animation: none; }
+[data-reduced-motion='true'] * { transition-duration: 150ms !important; }
+
+/* 발견 */
+.peek-panel { display: flex; gap: var(--gap); justify-content: center; flex-wrap: wrap; }
+.peek-prop { min-width: var(--touch-min); min-height: var(--touch-min); width: 84px; height: 84px; border: 0; border-radius: 50%; background: var(--lavender); color: var(--pink-deep); display: grid; place-items: center; box-shadow: var(--shadow-toy); cursor: pointer; }
+.peek-prop svg { width: 44px; height: 44px; }
+.peek-prop.sparkle { animation: sparkle 1.2s ease-in-out infinite; box-shadow: 0 0 0 8px rgba(255, 228, 154, 0.8); }
+.peek-prop.shake { animation: shake 0.6s ease-in-out infinite; }
+.peek-prop.opening { transform: scale(1.15); }
+@keyframes sparkle { 50% { box-shadow: 0 0 0 14px rgba(255, 228, 154, 0.3); } }
+@keyframes shake { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+
+/* 선물 / 따라 인사 */
+.gift-panel, .echo-panel { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.speech { width: 88px; height: 88px; border-radius: 50%; background: var(--yellow); display: grid; place-items: center; color: var(--pink-deep); box-shadow: var(--shadow-toy); }
+.speech svg { width: 52px; height: 52px; }
+.speech.pulse { animation: pulse 0.6s ease; }
+@keyframes pulse { 50% { transform: scale(1.08); } }
+.options { display: flex; gap: var(--gap); justify-content: center; width: 100%; }
+.option { flex: 1; min-width: var(--touch-min); max-width: 140px; min-height: 96px; border: 0; border-radius: var(--radius-card); background: var(--surface); color: var(--pink-deep); box-shadow: var(--shadow-toy); display: grid; place-items: center; cursor: pointer; }
+.option svg { width: 56px; height: 56px; }
+.option:nth-child(2) { color: #3e7d63; }
+.option:nth-child(3) { color: #6a58b5; }
+.option.enlarged { transform: scale(1.08); }
+.option.hint { outline: 4px solid var(--yellow); }
+.option[disabled] { opacity: 0.55; }
+
+/* 방울 */
+.bubbles-field { position: relative; height: 200px; }
+.bubble { position: absolute; border: 3px solid rgba(255, 255, 255, 0.9); border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff, rgba(189, 234, 213, 0.65)); color: var(--pink); display: grid; place-items: center; cursor: pointer; padding: 0; min-width: var(--touch-min); min-height: var(--touch-min); box-shadow: var(--shadow-toy); }
+.bubble svg { width: 40%; height: 40%; }
+.bubble.highlight { outline: 5px solid var(--yellow); }
+
+/* 꽃 피우기 */
+.bloom-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.flowers { display: flex; gap: 12px; color: var(--pink); }
+.flower-slot svg { width: 48px; height: 48px; }
+.water-btn { width: 112px; height: 112px; border: 0; border-radius: 50%; background: #9fd8ff; color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-toy); touch-action: none; cursor: pointer; }
+.water-btn svg { width: 56px; height: 56px; }
+.water-btn.show-finger { animation: pulse 1.2s ease-in-out infinite; outline: 5px solid var(--yellow); }
+
+/* 하트 캐치 */
+.capture-panel { display: flex; justify-content: center; }
+.petal-gauge { position: relative; width: 132px; height: 132px; display: grid; place-items: center; }
+.petal { position: absolute; width: 28px; height: 28px; border-radius: 50% 50% 50% 0; background: #e6d9e0; }
+.petal.on { background: var(--pink); }
+.petal.p1 { top: 0; left: 52px; }
+.petal.p2 { bottom: 14px; right: 6px; transform: rotate(120deg); }
+.petal.p3 { bottom: 14px; left: 6px; transform: rotate(240deg); }
+.heart-btn { width: 96px; height: 96px; border: 0; border-radius: 50%; background: var(--pink); color: #fff; display: grid; place-items: center; box-shadow: var(--shadow-toy); touch-action: none; cursor: pointer; }
+.heart-btn svg { width: 56px; height: 56px; }
+.heart-btn.down { transform: scale(0.94); }
+
+/* 놀이 중 자막: 선택지를 가리지 않도록 무대 위쪽에 둔다 */
+.caption.in-stage { position: absolute; top: calc(var(--safe-top) + 150px); bottom: auto; }
+.option.hint[disabled] { opacity: 1; }
