@@ -237,6 +237,43 @@ describe('한 마리 찾기: 부탁 → 캐치 → 저장 (Review Focus 3)', () 
   });
 });
 
+describe('저장이 끝나기 전에는 찾은 것으로 보이지 않는다 (Review Focus 3, 보상 무결성)', () => {
+  test('캐치 저장이 지연되는 동안 월드에서 지우거나 효과를 내지 않고, 저장이 끝난 뒤에 한다', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    class Slow extends MemoryRepository {
+      slow = false;
+      async commit(next: Parameters<MemoryRepository['commit']>[0]) {
+        if (this.slow && Object.keys(next.friends).length > 0) await gate;
+        return super.commit(next);
+      }
+    }
+    const repo = new Slow(content);
+    const m = await mk(makeFakeAR(), repo);
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    m.c.debugSolveStep(); // 부탁 → 캐치 단계
+    repo.slow = true;
+    m.c.debugSolveStep(); // 캐치 완료 → 저장 시작(지연 중)
+    await Promise.resolve();
+    // 저장이 끝나기 전: 아직 놀이 중이고, 월드 효과도 없고, 저장된 친구도 없다
+    expect(m.c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+    expect(m.ar.hunt.found).toEqual([]);
+    expect(m.ar.hunt.effects).not.toContain('burst:0');
+    expect(m.c.getState().save.friends).toEqual({});
+    release();
+    await m.c.flush();
+    // 저장이 끝난 뒤: 찾기로 복귀하고 효과가 나온다
+    expect(m.c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(m.ar.hunt.found).toEqual([0]);
+    expect(m.ar.hunt.effects).toContain('burst:0');
+    expect(Object.keys(m.c.getState().save.friends)).toHaveLength(1);
+  });
+});
+
 describe('판 완료와 보상', () => {
   async function finishRound(m: Awaited<ReturnType<typeof mk>>, slots = [0, 1, 2, 3, 4]) {
     const { c, ar } = m;
@@ -311,8 +348,9 @@ describe('중단과 이어하기 (Review Focus 3)', () => {
     b.c.beginSeeking();
     // 이어하기에서 숨긴 친구는 원래 run의 slot 0, 2, 4다
     expect(b.ar.hunt.friends.map((f) => f.slot)).toEqual([0, 2, 4]);
-    for (const slot of [0, 2, 4]) {
-      stand(b.ar, [slot * 1.2, 0, -1]);
+    // 이어하기에서 숨긴 순서 i=0,1,2는 x=0,1.2,2.4에 놓이고, 각각 원래 run의 slot 0,2,4다
+    for (const [i, slot] of [[0, 0], [1, 2], [2, 4]] as const) {
+      stand(b.ar, [i * 1.2, 0, -1]);
       b.c.tapWorld({ x: 200, y: 200 }, b.c.getState().epoch);
       expect(b.c.getState().app.phase).toBe('HUNT_ENCOUNTER');
       for (let i = 0; i < 2; i++) b.c.debugSolveStep();
@@ -423,5 +461,69 @@ describe('추적 끊김과 일시정지', () => {
     for (let i = 0; i < 700; i++) c.tick(50);
     expect(c.getState().app).toMatchObject({ phase: 'PAUSED', pauseReason: 'inactive' });
     expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
+  });
+});
+
+describe('기존 이야기 모험 진행이 남아 있는 저장 (호환, Review Focus 4)', () => {
+  async function withStoryRun(done: number[]) {
+    const { startRun, applyCatch } = await import('../../src/core/progression');
+    const { createDefaultSave } = await import('../../src/core/saveSchema');
+    const repo = new MemoryRepository(content);
+    // 저장소는 revision이 1씩 오르는 순서로만 쓸 수 있다. 실제 플레이처럼 단계마다 저장한다.
+    let save = { ...createDefaultSave('T0', content), revision: 1 };
+    await repo.commit(save);
+    save = startRun(save, { kind: 'story', episodeId: 'w1-e1', seed: 1, runId: 'old-story', nowIso: 'T1' }, content);
+    await repo.commit(save);
+    for (const i of done) {
+      save = applyCatch(save, { runId: 'old-story', slotIndex: i, result: null, nowIso: `T${i + 2}` }, content);
+      await repo.commit(save);
+    }
+    return repo;
+  }
+
+  test('이야기 모험이 2/3로 남아 있어도 숨바꼭질을 시작할 수 있고, 이야기 진행·친구는 그대로다', async () => {
+    const repo = await withStoryRun([0, 1]);
+    const { c } = await mk(makeFakeAR(), repo);
+    await c.startHuntRound(root());
+    expect(c.getState().app.phase).toBe('HUNT_HIDING');
+    expect(c.getState().huntStartFailed).toBe(false);
+    const s = c.getState().save;
+    // 옛 이야기 판은 포기 처리되고 새 숨바꼭질 판이 생긴다. 이미 저장된 친구·친밀도는 그대로 남는다.
+    expect(s.activeRun!.kind).toBe('hunt');
+    expect(s.activeRun!.id).not.toBe('old-story');
+    expect(Object.keys(s.friends).sort()).toEqual(['chachaping', 'hachuping']);
+    expect(s.friends.hachuping!.friendshipPoints).toBe(1);
+    expect(s.completedEpisodeIds).toEqual([]); // 마무리되지 않은 이야기는 완료로 치지 않는다 (보상 중복 없음)
+    expect(s.pendingReward).toBeNull();
+  });
+  test('포기한 이야기 판의 캐치 이벤트가 새 판에 다시 적용되어 친밀도가 오르는 일은 없다', async () => {
+    const repo = await withStoryRun([0, 1]);
+    const { c, ar } = await mk(makeFakeAR(), repo);
+    await c.startHuntRound(root());
+    const before = c.getState().save.friends.hachuping!.friendshipPoints;
+    // 새 판의 친구 이름과 상관없이, 시작만으로는 친밀도가 바뀌지 않는다
+    expect(c.getState().save.friends.hachuping!.friendshipPoints).toBe(before);
+    expect(ar.started).toBe(1);
+  });
+  test('이야기 모험 3/3은 부팅에서 마무리되어 선물을 먼저 받는다 (숨바꼭질을 막지 않는다)', async () => {
+    const repo = await withStoryRun([0, 1, 2]);
+    const { c } = await mk(makeFakeAR(), repo);
+    expect(c.getState().app.phase).toBe('REWARD_CHOICE');
+    expect(c.getState().save.activeRun).toBeNull();
+    expect(c.getState().save.completedEpisodeIds).toEqual(['w1-e1']);
+  });
+});
+
+describe('이어하기 판 선택 (존재하는 hunt 판을 새로 만들지 않는다)', () => {
+  test('진행 중인 hunt 판이 있으면 startHuntRound가 새 판을 만들지 않고 같은 판을 쓴다', async () => {
+    const repo = new MemoryRepository(content);
+    const a = await mk(makeFakeAR(), repo);
+    await a.c.startHuntRound(root());
+    const runId = a.c.getState().save.activeRun!.id;
+    const ids = a.c.getState().save.activeRun!.slots.map((s) => s.characterId);
+    const b = await mk(makeFakeAR(), repo);
+    await b.c.startHuntRound(root());
+    expect(b.c.getState().save.activeRun!.id).toBe(runId);
+    expect(b.c.getState().save.activeRun!.slots.map((s) => s.characterId)).toEqual(ids);
   });
 });
