@@ -1,0 +1,80 @@
+/* 홈 */
+.home-hero { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+.home-hero img { max-height: 36dvh; width: auto; max-width: 70%; filter: drop-shadow(0 8px 0 rgba(109, 70, 95, 0.12)); }
+.garden-preview {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: linear-gradient(var(--mint), #e9f7ef);
+  min-height: 150px;
+}
+.garden-preview img { max-height: 120px; width: auto; }
+.gear-btn { position: absolute; top: calc(var(--safe-top) + 8px); right: calc(var(--safe-right) + 8px); min-height: var(--touch-min); min-width: var(--touch-min); border: 0; border-radius: 50%; background: var(--hud); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow-toy); }
+.gear-btn svg { width: 30px; height: 30px; }
+.gear-btn[data-holding='true'] { background: var(--yellow); }
+
+/* 모험 선택 */
+.adventure-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 24px 16px; background: var(--mint); }
+.adventure-card .episode-title { font-size: 28px; font-weight: 800; }
+.adventure-card .episode-intro { font-size: 20px; }
+.progress-flowers { display: flex; gap: 10px; justify-content: center; }
+.progress-flowers svg { width: 32px; height: 32px; color: var(--pink); }
+.progress-flowers [data-done='false'] { color: #e6d9e0; }
+
+/* 모드 선택 */
+.mode-cards { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; justify-content: center; }
+.mode-card { display: flex; flex-direction: row; align-items: center; gap: 16px; padding: 16px; min-height: 120px; text-align: left; border: 0; width: 100%; border-radius: var(--radius-card); box-shadow: var(--shadow-toy); font-size: 22px; font-weight: 800; cursor: pointer; }
+.mode-card.ar { background: var(--lavender); }
+.mode-card.flat { background: var(--yellow); }
+.mode-card svg { width: 56px; height: 56px; flex: none; color: var(--pink-deep); }
+.mode-card small { display: block; font-size: 16px; font-weight: 600; margin-top: 4px; }
+.mode-card[disabled] { opacity: 0.6; }
+
+/* 친구 카드 / 완료 */
+.friend-card { align-items: center; text-align: center; gap: 12px; padding: 24px 16px; }
+.friend-card img { max-height: 30dvh; width: auto; }
+.friend-name { font-size: 32px; font-weight: 800; }
+.complete-stage { min-height: 120px; padding: 12px; border-radius: var(--radius-card); background: linear-gradient(var(--mint), #e9f7ef); text-align: center; }
+.complete-stage .change { display: inline-block; margin: 4px; padding: 4px 12px; border-radius: 999px; background: var(--yellow); font-size: 16px; font-weight: 700; }
+.friends-row { display: flex; gap: 8px; justify-content: center; align-items: flex-end; }
+.friends-row img { max-height: 96px; width: auto; }
+
+/* 선물 선택 */
+.reward-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.reward-grid.big { grid-template-columns: 1fr; }
+.reward-option { border: 4px solid transparent; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-toy); min-height: 140px; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 20px; font-weight: 800; cursor: pointer; }
+.reward-option[aria-pressed='true'] { border-color: var(--pink-deep); background: var(--yellow); }
+.deco-art { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; }
+.deco-art svg { width: 44px; height: 44px; }
+
+/* 정원 */
+.garden-stage { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; border-radius: var(--radius-card); background: linear-gradient(var(--mint), #e9f7ef); }
+.slot { min-height: var(--touch-min); min-width: var(--touch-min); border-radius: 18px; border: 3px dashed rgba(73, 53, 79, 0.25); background: rgba(255, 255, 255, 0.5); display: grid; place-items: center; font-weight: 700; cursor: pointer; padding: 4px; }
+.slot[data-target='true'] { border-style: solid; border-color: var(--pink-deep); background: var(--yellow); animation: glow 1.2s ease-in-out infinite; }
+.slot img { max-height: 84px; width: auto; }
+@keyframes glow { 50% { box-shadow: 0 0 0 6px rgba(245, 138, 181, 0.45); } }
+.friend-bounce { animation: bounce 0.5s ease; }
+@keyframes bounce { 40% { transform: translateY(-10px) rotate(-3deg); } }
+.pair-wiggle { animation: wiggle 1s ease; }
+@keyframes wiggle { 20%, 60% { transform: rotate(-6deg); } 40%, 80% { transform: rotate(6deg); } }
+.garden-view-only .editor { display: none; }
+
+/* 보호자 패널 */
+.parent-panel { position: absolute; inset: 0; z-index: 20; background: var(--cream); display: flex; flex-direction: column; }
+.parent-panel .screen { gap: 14px; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--touch-min); }
+.setting-row label { font-size: 18px; font-weight: 700; }
+.toggle { min-width: 88px; }
+.toggle[aria-pressed='true'] { background: var(--mint); }
+.choice-row { display: flex; gap: 8px; }
+.choice-row .btn { flex: 1; padding: 0 8px; }
+.choice-row .btn[aria-pressed='true'] { background: var(--yellow); }
+.tech-info { font-size: 14px; line-height: 1.5; word-break: break-all; }
+
+/* 일시정지 오버레이 */
+.pause-overlay { position: absolute; inset: 0; z-index: 15; background: rgba(255, 248, 238, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: var(--gutter); text-align: center; }
+.pause-overlay .btn { width: 100%; max-width: 320px; }

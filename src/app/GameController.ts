@@ -292,6 +292,10 @@ export class GameController {
     this.emit();
   }
 
+  preloadAR(): Promise<void> {
+    return this.d.ar ? this.d.ar.preload().catch(() => {}) : Promise.resolve();
+  }
+
   confirmPlacement(): void {
     if (this.app.phase !== 'AR_PLACEMENT') return;
     this.d.ar?.confirmPlacement();
