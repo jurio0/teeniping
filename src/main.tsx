@@ -9,6 +9,7 @@ import { AppContext } from './app/store';
 import { createAudioService } from './audio/AudioService';
 import { exposeDebug } from './debug/exposeDebug';
 import type { GameContent } from './core/types';
+import { createARRuntime } from './xr/ARRuntime';
 import { openRepository } from './storage/SaveRepository';
 
 async function start(): Promise<void> {
@@ -26,7 +27,7 @@ async function start(): Promise<void> {
     repo,
     content,
     audio,
-    ar: null,
+    ar: createARRuntime(),
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
     newSeed: () => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) >>> 0,

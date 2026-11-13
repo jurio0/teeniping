@@ -625,8 +625,20 @@ export class GameController {
     this.pendingCatchResult = null;
   }
 
+  private readonly placementListeners = new Set<(e: 'placement-ready' | 'placement-lost') => void>();
+
+  /** AR 배치 화면이 안정 후보 상태를 구독한다 */
+  onARPlacement(cb: (e: 'placement-ready' | 'placement-lost') => void): () => void {
+    this.placementListeners.add(cb);
+    return () => void this.placementListeners.delete(cb);
+  }
+
   private onARStatus(e: ARRuntimeEvent): void {
     switch (e.type) {
+      case 'placement-ready':
+      case 'placement-lost':
+        this.placementListeners.forEach((l) => l(e.type as 'placement-ready' | 'placement-lost'));
+        break;
       case 'tracking-lost':
         this.notice = 'tracking';
         this.pause('tracking');

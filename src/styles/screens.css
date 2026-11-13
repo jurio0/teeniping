@@ -173,3 +173,10 @@
 
 /* 정원에서는 자막을 화면 위쪽에 둬서 보관함 버튼처럼 보이지 않게 한다 */
 [data-phase='GARDEN'] .caption { top: calc(var(--safe-top) + 6px); bottom: auto; }
+
+/* AR 배치 */
+.ar-placement { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 12px) calc(var(--gutter) + var(--safe-right)) calc(var(--safe-bottom) + 16px) calc(var(--gutter) + var(--safe-left)); }
+.ar-hud { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius-card); background: var(--hud); box-shadow: var(--shadow-toy); }
+.ar-hint { background: var(--yellow); border-radius: 14px; padding: 8px 12px; }
+.btn.emphasize { outline: 4px solid var(--yellow); }
+.app[data-ar='true'] .screen, .app[data-ar='true'] .encounter { position: relative; z-index: 1; }

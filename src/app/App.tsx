@@ -7,6 +7,7 @@ import { ParentPanel } from '../ui/ParentPanel';
 import { Home } from '../ui/Home';
 import { Encounter, PauseOverlay } from '../ui/Encounter';
 import { ModeSelect } from '../ui/ModeSelect';
+import { ArPlacement } from '../ui/ArPlacement';
 import { RewardChoice } from '../ui/RewardChoice';
 import { useApp, useUi } from './store';
 
@@ -57,6 +58,9 @@ export function App() {
     case 'REWARD_CHOICE':
       screen = <RewardChoice />;
       break;
+    case 'AR_PLACEMENT':
+      screen = <ArPlacement />;
+      break;
     case 'GARDEN':
       screen = <Garden onParent={() => setParentOpen(true)} />;
       break;
@@ -72,7 +76,7 @@ export function App() {
       const back = ui.app.returnState?.phase;
       screen = (
         <>
-          {back === 'FRIEND_CARD' ? <FriendCard /> : back === 'FIND' || back === 'REQUEST' || back === 'CAPTURE' ? <Encounter /> : <IntroScreen />}
+          {back === 'FRIEND_CARD' ? <FriendCard /> : back === 'FIND' || back === 'REQUEST' || back === 'CAPTURE' ? <Encounter /> : back === 'AR_PLACEMENT' ? <ArPlacement /> : <IntroScreen />}
           <PauseOverlay />
         </>
       );
