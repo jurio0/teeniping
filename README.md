@@ -1,23 +1,44 @@
-# 티니핑 반짝 정원
+# 티니핑 반짝 정원 — 꼭꼭 숨바꼭질
 
-Android Chrome WebXR 로 집 안 한 자리에 작은 정원을 띄우고, 티니핑 친구를 찾아 부탁을 들어주고 하트로 캐치하는 어린이 놀이 앱입니다.
-AR 을 쓸 수 없는 기기에서는 카메라 없는 2D **그림 정원**으로 같은 게임을 합니다.
+보호자가 방 안 여러 곳에 티니핑 5마리를 숨기면, 6살 아이가 폰을 들고 걸어 다니며 AR 로 찾는 놀이입니다.
+찾으면 짧은 부탁 놀이를 하고 하트로 친구가 됩니다. 5마리를 모두 찾으면 더 어려운 다음 단계로 갑니다.
 
-설계 명세: [`docs/티니핑_AR_캐치_게임_상세설계.md`](docs/티니핑_AR_캐치_게임_상세설계.md) · 구현 계획: [`docs/superpowers/plans/2026-11-13-teeniping-stage0-2.md`](docs/superpowers/plans/2026-11-13-teeniping-stage0-2.md)
+설계: [`docs/superpowers/specs/2026-11-14-hide-and-seek-design.md`](docs/superpowers/specs/2026-11-14-hide-and-seek-design.md) ·
+구현 계획: [`docs/superpowers/plans/2026-11-14-hide-and-seek.md`](docs/superpowers/plans/2026-11-14-hide-and-seek.md) ·
+부탁 놀이·캐치·저장 규칙의 출처: [`docs/티니핑_AR_캐치_게임_상세설계.md`](docs/티니핑_AR_캐치_게임_상세설계.md)
 
-## 현재 상태 (단계 0~2)
+> **이 놀이는 AR 전용입니다.** AR 을 쓸 수 없는 기기에서는 "AR 이 되는 기기에서 열어 주세요" 안내가 나옵니다 (정원 꾸미기는 AR 없이 쓸 수 있습니다).
+> 예전의 "친구 3명 모험"과 2D "그림 정원" 놀이 모드는 이 놀이로 **대체**되었습니다.
+
+## 놀이 흐름
+
+```
+홈 → [처음 한 번] 보호자 확인 → 보호자가 5마리를 한 마리씩 숨김 (아이는 눈 감기)
+   → 아이에게 폰을 넘김 → 걸어 다니며 찾기
+        · 멀리서도 작은 반짝이로 보이고, 가까워지면(1.5m) 친구 모습으로 커짐
+        · 시야 밖이면 화면 가장자리 방향 화살표와 거리 (글자 힌트는 없음)
+        · 단계별 거리(3.0/2.5/2.0/1.5m) 안으로 걸어가서 눌러야 "찾았다"
+   → 찾을 때마다: 부탁 놀이(선물/방울/물주기/따라 인사) → 하트 꾹 → 즉시 저장
+   → 5마리 완료 → 꽃잎 +1 (3판마다 장식 선택) → 다음 단계 / 정원
+```
+
+도움 버튼은 항상 있고(1회 화살표·발자국, 2회 후광), 보상은 똑같습니다. 점수·타이머·실패 화면은 없습니다.
+
+## 현재 상태
 
 | 영역 | 상태 |
 |---|---|
-| 자산 파이프라인 · w1 콘텐츠 · 저장/복구 · 2D 전체 흐름 · 정원 · 보호자 패널 | **구현, 자동 테스트로 검증됨** |
-| 실제 WebXR AR (배치 · 입간판 렌더 · 추적 중단 · 세션 정리) | **구현됨, 실기기 미검증** — [`docs/DEVICE_TEST_REPORT.md`](docs/DEVICE_TEST_REPORT.md) |
-| 7개 정원 중 w1(하트 꽃밭) 3개 모험, 친구 6종, 장식 6개 | 구현 |
-| memory 놀이, w2~w7, 42종 친구, 자유 모험, 도감, 난이도 제안 화면 | **미구현 (단계 3)** |
-| 음성 파일, BGM, 서비스 워커(오프라인), PNG 내보내기, 폰트 번들 | **미구현 (단계 4)** |
+| 숨기기·찾기·탭 가능 거리·이어하기·저장/복구·정원·보호자 패널 | **구현, 가짜 AR 위의 자동 테스트로 검증됨** |
+| 실제 WebXR AR (표면 인식, 월드 렌더, 화살표 정확도, 하트 hold) | **구현됨, 실기기 미검증** — [`docs/DEVICE_TEST_REPORT.md`](docs/DEVICE_TEST_REPORT.md) |
+| 1·2단계의 보이는 방식 | 구현 |
+| 3·4단계의 가짜 반짝이·그림 수수께끼·부끄핑 옮겨 가기, 5마리 파티 | **미구현** (1·2단계를 폰에서 먼저 확인한 뒤) |
+| 친구 6종(w1)·장식 6개 | 구현. w2~w7, 42종, 도감, 자유 모험은 **미구현** |
+| 음성 파일, BGM, 서비스 워커(오프라인), PNG 내보내기, 폰트 번들 | **미구현** |
 
-> **AR 이 완료되었다고 말할 수 없습니다.** 이 저장소를 만든 환경에는 AR 기기가 없었습니다. AR 코드는 가짜 `xr`/`renderer` 로 세션 수명주기와 순수 판정 로직만 테스트했고, hit-test, DOM Overlay 터치, 카메라 점유 해제, 렌더링은 실제 Android 폰에서 확인해야 합니다.
+> **AR 이 완료되었다고 말할 수 없습니다.** 이 저장소를 만든 환경에는 AR 기기가 없었습니다. 걷기 위치 안정성(어긋남 3~4cm, 끊김 0)은 사용자가 **폰 한 대, 한 방**에서 시험 페이지로 확인한 값이며 일반화할 수 없습니다.
+> 특히 **AR 세션 중 하트를 꾹 눌러 캐치가 끝나는지**는 가장 먼저 확인해야 합니다 (보고서 0-1).
 
-**음성 안내 파일은 포함되어 있지 않습니다.** 안내 문구는 항상 자막으로 표시되고, 기기에 한국어 음성이 있으면 `speechSynthesis` 로 읽어 줍니다. 음성이 없어도 아이콘·시범·자막만으로 끝까지 진행됩니다.
+**음성 안내 파일은 포함되어 있지 않습니다.** 안내 문구는 항상 자막으로 표시되고, 기기에 한국어 음성이 있으면 `speechSynthesis` 로 읽어 줍니다.
 
 ## 요구 사항
 
@@ -40,6 +61,14 @@ npm run preview
 
 `teenieping_images/` 는 **읽기 전용 원본**입니다. 어떤 스크립트도 수정하지 않으며, `assets:build` 는 ASCII 경로로 **복사**만 합니다
 (`content:validate` 가 원본 전체의 SHA-256 을 manifest 와 대조합니다).
+
+## 데스크톱에서 흐름만 확인하기 (가짜 AR)
+
+데스크톱 브라우저에는 WebXR 이 없으므로, 개발 서버에서만 가짜 AR 로 숨바꼭질 전체를 눌러 볼 수 있습니다.
+
+- `npm run dev` 후 `http://localhost:5173/?fakear=1` — 가짜 AR 로 시작 (`?fakear=deny` 는 권한 거부, `?noar=1` 은 AR 미지원)
+- 개발자 콘솔에서 `__tp.fakeAr.setSurface([x,y,z])` 로 "고리가 닿은 표면"을, `__tp.fakeAr.setCamera([x,y,z])` 로 걸어 다니는 위치를 바꿉니다.
+- **프로덕션 빌드에는 들어가지 않습니다** (`import.meta.env.DEV` 가지에서만 동적 import). 이 방법은 규칙과 흐름만 확인하며 실제 AR 동작을 검증하지 않습니다.
 
 ## 폰에서 AR 로 실행하기
 
@@ -85,16 +114,18 @@ cloudflared tunnel --url http://localhost:5173      # 터미널 2 → https://�
 ```text
 scripts/            자산 빌드·콘텐츠 검증 (Node)
 src/core/           순수 TypeScript: 상태 머신, 미니게임, 난이도, 진행·보상, 저장 스키마 (UI/DOM 없음)
+src/core/hunt/      숨바꼭질 규칙: 단계 표, 숨기기, 보이는 크기·탭 거리, 방향 화살표, 세션 상태기계
 src/storage/        IndexedDB 저장소(백업·단일 작성자), 메모리 대체 저장소
-src/render/         ScenePort, 2D 무대(FlatScene), 무대 구성
-src/xr/             WebXR 세션·배치·투영·추적 모니터·XRScene(Three.js, 동적 import)
-src/app/            GameController(논리의 단일 원천), 프레임 루프, React 앱
+src/render/         캐릭터 배치 계산, 월드 렌더러(HuntRenderer, Three.js)
+src/xr/             WebXR 세션·표면 판정·투영·월드 친구 선택·추적 모니터 (Three 는 동적 import)
+src/app/            GameController(논리의 단일 원천), huntFlow, 프레임 루프, React 앱
 src/ui/             화면 컴포넌트
+src/debug/          개발 서버 전용 가짜 AR 과 디버그 시임
 tests/unit, e2e/    Vitest, Playwright
 ```
 
-핵심 원칙: GameController 가 논리의 단일 원천이고, 2D(`FlatScene`)와 AR(`XRScene`)은 같은 모델 스냅샷을 표시만 합니다.
-정답 판정·보상은 한 곳(`src/core`)에만 있습니다. 모든 입력은 overlay DOM 의 Pointer Events 한 경로입니다.
+핵심 원칙: GameController 가 논리의 단일 원천이고 `src/core` 가 규칙을 소유합니다(렌더러·UI 는 표시만).
+모든 입력은 overlay DOM 의 Pointer Events 한 경로이며, 월드의 친구는 카메라 행렬로 투영해서 고릅니다.
 
 ## 개인정보
 
@@ -106,28 +137,18 @@ tests/unit, e2e/    Vitest, Playwright
 이 게임의 정원 이야기, 부탁, 모양, 친밀도 반응은 **게임을 위해 만든 놀이 설정**이며 원작의 공식 설정이 아닙니다.
 캐릭터 이름·시즌·등급은 `teenieping_images/` 의 manifest 분류를 따르며 `public/source-catalog.json` 에 원본 분류 정보를 그대로 보존합니다.
 
-## 인수 조건 점검 (설계서 18절, 단계 0~2)
+## 검증 기록
 
-검증 일: 2026-11-13. 아래 명령을 모두 실행해 결과를 확인했습니다.
+마지막으로 실행해 확인한 결과입니다 (2026-11-14).
 
 | 명령 | 결과 |
 |---|---|
-| `npm run assets:build && npm run content:validate` | 통과 — 원본 231개 SHA-256 일치, 생성 자산·콘텐츠 불변식 이상 없음 |
-| `npm run typecheck` | 통과 (TS strict) |
-| `npm run test` | 23개 파일 · 462개 테스트 통과 |
-| `npm run build` | 통과 — `three`(약 743KB)는 별도 chunk 로 분리되어 AR 을 시작할 때만 내려받음 |
-| `npm run test:e2e` | 26개 통과 (390×844, 360×740 각 13개) |
+| `npm run assets:build && npm run content:validate` | content:validate ok (231 source files verified) |
+| `npm run typecheck` | 종료 코드 0 |
+| `npm run test` |  Test Files  38 passed (38)       Tests  720 passed (720)  |
+| `npm run build` | ✓ built in 161ms |
+| `npm run test:e2e` (390×844, 360×740) |   38 passed (1.1m)  |
+| `teenieping_images/` 변경 | 0 개 |
+| 프로덕션 번들의 디버그/가짜 AR 코드 | 0 개 파일 |
 
-### 단계 0 — 실행 기반과 자산 계약
-- ✅ 원본 변경 0 (`git status teenieping_images` 변경 없음) · ✅ 참조 이미지 6개 빌드 · ✅ 390×844 / 360×740 에서 홈의 주 버튼이 잘리지 않고 높이 72px (E2E) · ✅ lockfile 고정
-- ⚠️ 하츄핑 시즌별 추가 모습(s2~s7)은 해당 정원이 있는 단계 3 에서 추가합니다. 현재 `hachuping-s1` 만 있습니다.
-
-### 단계 1 — 실제 AR 세로 한 판
-- ✅ 지원 검사 · 세션 진입 순서(immersive-ar + hit-test + dom-overlay) · 배치 판정 · 투명 캐릭터 · gift → capture · XR 종료 · 2D 경로가 **구현**되었고, 순수 로직과 세션 정리는 단위 테스트로 검증됨
-- ❌ **실기기 인수 조건 4개는 모두 미검증** (HTTPS 배치·캐치, 중복 탭 없음, 권한 거부 후 2D, 종료 후 카메라 정리) → [`docs/DEVICE_TEST_REPORT.md`](docs/DEVICE_TEST_REPORT.md)
-- ⚠️ AR 에서 방울·소품이 월드 물체에 붙어 있지 않고 HUD 의 고정 위치에 그려집니다 (`anchorOf` 연결 전). 보고서 참고.
-
-### 단계 2 — 온전한 첫 정원
-- ✅ w1 친구 6종 · 3개 이야기 · 이야기 장식 선택 · 중복 이벤트 방지 · 모험 도중 종료·재개 · 마지막 캐치/선물 선택 전후 종료 복구 — 단위 테스트와 2D E2E
-- ✅ gift / bloom / bubbles / echo + 발견 · 도움 · 힌트 · 30초 정지 · 저장 실패/손상/불가 복구
-- ⏳ "가족 테스트에서 인터랙션 수정 사항 반영"은 **아이와의 실제 플레이테스트가 필요**하며 아직 하지 않았습니다 (설계서 16.3).
+이 결과는 **가짜 AR 위에서의 규칙·흐름 검증**입니다. 실제 AR 동작은 [`docs/DEVICE_TEST_REPORT.md`](docs/DEVICE_TEST_REPORT.md) 를 폰에서 채워야 합니다.

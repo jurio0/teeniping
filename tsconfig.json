@@ -15,5 +15,5 @@
     "allowImportingTsExtensions": false,
     "types": ["webxr", "vite/client", "node"]
   },
-  "include": ["src", "spike", "scripts", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["src", "scripts", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
 }
