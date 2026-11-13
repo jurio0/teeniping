@@ -1,0 +1,427 @@
+import { describe, expect, test } from 'vitest';
+import { getContent } from '../../src/content';
+import { createAudioService } from '../../src/audio/AudioService';
+import { GameController, type ControllerDeps } from '../../src/app/GameController';
+import { MemoryRepository } from '../../src/storage/memoryRepository';
+import { fakeCamera, makeFakeAR, type FakeAR } from '../helpers/fakeAR';
+import type { V3 } from '../../src/core/hunt/types';
+
+const content = getContent();
+let n = 0;
+const mk = async (ar: FakeAR = makeFakeAR(), repo = new MemoryRepository(content), over: Partial<ControllerDeps> = {}) => {
+  let t = 1_000_000;
+  let seed = 0;
+  const c = new GameController({
+    repo, content, audio: createAudioService({}), ar,
+    now: () => (t += 10), newId: () => `run-${++n}`, newSeed: () => ++seed, claimWriter: async () => true, ...over,
+  });
+  await c.boot();
+  return { c, ar, repo };
+};
+const root = () => document.createElement('div');
+
+/** 카메라를 pos로 옮긴다 (정면 -Z, 항등 회전) */
+const stand = (ar: FakeAR, pos: V3): void => void (ar.camera = fakeCamera(pos));
+/** 지금 서 있는 곳 앞 2m 바닥에 한 마리 숨긴다 */
+function hideAt(c: GameController, ar: FakeAR, x: number, z: number): void {
+  ar.surface = [x, 0, z];
+  c.hideHere();
+}
+async function hideAll(c: GameController, ar: FakeAR, count = 5): Promise<void> {
+  for (let i = 0; i < count; i++) hideAt(c, ar, i * 1.2, -3);
+}
+const hunt = (c: GameController) => c.getState().hunt!;
+
+describe('숨바꼭질 시작과 숨기기 (Review Focus 1)', () => {
+  test('startHuntRound → 숨기기 단계, 판이 저장에 생긴다', async () => {
+    const { c } = await mk();
+    await c.startHuntRound(root());
+    expect(c.getState().app.phase).toBe('HUNT_HIDING');
+    expect(c.getState().save.activeRun!.kind).toBe('hunt');
+    expect(c.getState().save.activeRun!.slots).toHaveLength(5);
+  });
+  test('5마리를 숨기기 전에는 찾기 시작이 열리지 않는다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await hideAll(c, ar, 4);
+    expect(hunt(c).hiddenCount).toBe(4);
+    c.beginSeeking();
+    expect(c.getState().app.phase).toBe('HUNT_HIDING');
+    hideAt(c, ar, 9, -3);
+    expect(hunt(c).hiddenCount).toBe(5);
+    c.beginSeeking();
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+  });
+  test('표면이 없으면(고리가 안 보임) 숨겨지지 않고 안내 문구가 남는다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    ar.surface = null;
+    c.hideHere();
+    expect(hunt(c).hiddenCount).toBe(0);
+    expect(hunt(c).message).toBe('바닥이나 탁자를 비춰 주세요');
+  });
+  test('0.3m 이내에 또 숨기면 거절되고 안내 문구', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    hideAt(c, ar, 0, -3);
+    hideAt(c, ar, 0.1, -3);
+    expect(hunt(c).hiddenCount).toBe(1);
+    expect(hunt(c).message).toBe('조금 떨어진 곳에 숨겨 주세요');
+  });
+  test('되돌리기는 마지막 한 마리만 지운다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await hideAll(c, ar, 3);
+    c.undoHide();
+    expect(hunt(c).hiddenCount).toBe(2);
+  });
+  test('월드 렌더러에 숨긴 친구가 올라간다 (찾기 시작 전에도 보호자가 확인할 수 있다)', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await hideAll(c, ar, 2);
+    expect(ar.hunt.friends).toHaveLength(2);
+    expect(ar.hunt.friends[0]!.pos).toEqual([0, 0, -3]);
+  });
+  test('AR이 없으면 시작하지 않고 홈에 머문다 (AR 전용)', async () => {
+    const { c } = await mk(makeFakeAR({ support: { supported: false, reason: 'unsupported' } }));
+    await c.startHuntRound(root());
+    expect(c.getState().app.phase).toBe('HOME');
+    expect(c.getState().save.activeRun).toBeNull();
+  });
+  test('ar.start가 거부되면 홈에 머물고 판이 생기지 않는다 (권한 거부)', async () => {
+    const { c } = await mk(makeFakeAR({ startRejects: true }));
+    await c.startHuntRound(root());
+    expect(c.getState().app.phase).toBe('HOME');
+    expect(c.getState().save.activeRun).toBeNull();
+    expect(c.getState().huntStartFailed).toBe(true);
+  });
+});
+
+describe('찾기와 탭 가능 거리 (Review Focus 2)', () => {
+  async function seeking(level = 1) {
+    const m = await mk();
+    if (level !== 1) await m.c.setHuntLevelForTest(level as 2 | 3 | 4);
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    return m;
+  }
+  const tapAt = (c: GameController, x: number, y: number) => c.tapWorld({ x, y }, c.getState().epoch);
+
+  test('탭 가능 거리 안에서 친구를 누르면 놀이로 들어간다', async () => {
+    const { c, ar } = await seeking();
+    stand(ar, [0, 0, -1]); // slot 0은 (0,0,-3) → 거리 2m. 정면
+    tapAt(c, 200, 200 - 0.09 / 2 * 200 * 0 + 0); // 화면 중앙 근처
+    expect(c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+    expect(c.getState().plan).not.toBeNull();
+  });
+  test('멀리서 누르면 놀이가 시작되지 않고 벌 없이 안내만 (1단계 3m 초과)', async () => {
+    const { c, ar } = await seeking();
+    stand(ar, [0, 0, 2.5]); // slot 0까지 5.5m: 보이지만 탭 거리 밖
+    tapAt(c, 200, 200);
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(hunt(c).feedback).toBe('too-far');
+    expect(hunt(c).message).toBe('더 가까이 가 볼까?');
+    expect(c.getState().save.friends).toEqual({});
+    expect(c.getState().save.activeRun!.completedSlots).toEqual([]);
+  });
+  test('낡은 epoch의 탭은 무시된다', async () => {
+    const { c, ar } = await seeking();
+    stand(ar, [0, 0, -1]);
+    c.tapWorld({ x: 200, y: 200 }, c.getState().epoch - 1);
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+  });
+  test('HUD 영역을 누르면 월드 친구가 받지 않는다', async () => {
+    const { c, ar } = await seeking();
+    stand(ar, [0, 0, -1]);
+    c.setHuntBlockers([{ x: 0, y: 150, w: 400, h: 100 }]);
+    tapAt(c, 200, 200);
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+  });
+  test('4단계는 1.5m까지만 눌러서 찾을 수 있다', async () => {
+    const { c, ar } = await seeking(4);
+    stand(ar, [0, 0, -1]); // 거리 2m → too-far
+    tapAt(c, 200, 200);
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(hunt(c).feedback).toBe('too-far');
+    stand(ar, [0, 0, -1.8]); // 거리 1.2m → found
+    tapAt(c, 200, 200);
+    expect(c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+  });
+});
+
+describe('한 마리 찾기: 부탁 → 캐치 → 저장 (Review Focus 3)', () => {
+  async function inEncounter() {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    return m;
+  }
+  /** 발견 단계는 없고 곧바로 REQUEST다. 현재 부탁과 캐치를 개발용 시임으로 끝낸다 */
+  async function finishEncounter(c: GameController): Promise<void> {
+    for (let i = 0; i < 2; i++) c.debugSolveStep();
+    await c.flush();
+  }
+
+  test('찾으면 곧바로 부탁(REQUEST)이다 — 숨바꼭질에서 "발견 소품 탭" 단계는 없다', async () => {
+    const { c } = await inEncounter();
+    expect(c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+    expect(hunt(c).encounterStage).toBe('request');
+    expect(c.getState().plan!.peekRevealed).toBe(true);
+  });
+  test('부탁이 끝나면 하트 캐치 단계로 넘어간다', async () => {
+    const { c } = await inEncounter();
+    c.debugSolveStep();
+    expect(hunt(c).encounterStage).toBe('capture');
+    expect(c.getState().capture).not.toBeNull();
+  });
+  test('캐치가 저장된 뒤에만 찾기로 돌아간다. 친구 등록·친밀도 +1, 월드에서 사라지고 효과가 나온다', async () => {
+    const { c, ar } = await inEncounter();
+    await finishEncounter(c);
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(1);
+    const id = Object.keys(c.getState().save.friends)[0]!;
+    expect(c.getState().save.friends[id]!.friendshipPoints).toBe(1);
+    expect(hunt(c).foundCount).toBe(1);
+    expect(ar.hunt.found).toEqual([0]);
+    expect(ar.hunt.effects).toContain('burst:0');
+  });
+  test('저장이 실패하면 찾기로 돌아가지 않고 PAUSED(save-failed), 다시 저장하면 이어진다', async () => {
+    let fail = 1;
+    class Flaky extends MemoryRepository {
+      async commit(next: Parameters<MemoryRepository['commit']>[0]) {
+        if (fail > 0 && Object.keys(next.friends).length > 0) {
+          fail--;
+          throw new Error('quota');
+        }
+        return super.commit(next);
+      }
+    }
+    const m = await mk(makeFakeAR(), new Flaky(content));
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    await finishEncounter(m.c);
+    expect(m.c.getState().app.phase).toBe('PAUSED');
+    expect(m.c.getState().app.pauseReason).toBe('save-failed');
+    await m.c.retrySave();
+    expect(m.c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(hunt(m.c).foundCount).toBe(1);
+  });
+  test('같은 친구를 다시 눌러도 친밀도는 +1만 (이미 찾은 친구는 월드에 없다)', async () => {
+    const { c, ar } = await inEncounter();
+    await finishEncounter(c);
+    stand(ar, [0, 0, -1]);
+    c.tapWorld({ x: 200, y: 200 }, c.getState().epoch);
+    const id = Object.keys(c.getState().save.friends)[0]!;
+    expect(c.getState().save.friends[id]!.friendshipPoints).toBe(1);
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+  });
+  test('도움 버튼: 1회 화살표·발자국, 2회 후광. 보상과 오류에 영향 없다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await hideAll(c, ar);
+    c.beginSeeking();
+    stand(ar, [0, 0, 0]);
+    c.requestHuntHelp();
+    expect(hunt(c).helpedNearest).toBe(1);
+    expect(ar.hunt.footprintsTo.at(-1)).not.toBeNull();
+    c.requestHuntHelp();
+    expect(hunt(c).helpedNearest).toBe(2);
+    expect(c.getState().save.activeRun!.completedSlots).toEqual([]);
+  });
+});
+
+describe('판 완료와 보상', () => {
+  async function finishRound(m: Awaited<ReturnType<typeof mk>>, slots = [0, 1, 2, 3, 4]) {
+    const { c, ar } = m;
+    for (const slot of slots) {
+      stand(ar, [slot * 1.2, 0, -1]);
+      c.tapWorld({ x: 200, y: 200 }, c.getState().epoch);
+      expect(c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+      for (let i = 0; i < 2; i++) c.debugSolveStep();
+      await c.flush();
+    }
+  }
+  test('5마리를 모두 찾으면 HUNT_DONE, finishHunt로 꽃잎 +1 · 판이 정리된다', async () => {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    await finishRound(m);
+    expect(m.c.getState().app.phase).toBe('HUNT_DONE');
+    await m.c.finishHunt();
+    const s = m.c.getState().save;
+    expect(s.petals).toBe(1);
+    expect(s.activeRun).toBeNull();
+    expect(s.huntRoundsCompleted).toBe(1);
+    expect(m.c.getState().app.phase).toBe('GARDEN');
+    expect(m.ar.ended).toBe(1);
+  });
+  test('finishHunt를 두 번 불러도 꽃잎은 한 번만 (더블 탭)', async () => {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    await finishRound(m);
+    await Promise.all([m.c.finishHunt(), m.c.finishHunt()]);
+    expect(m.c.getState().save.petals).toBe(1);
+    expect(m.c.getState().storageIssue).not.toBe('save-failed');
+  });
+  test('다음 단계 제안: 판을 마치면 huntLevel을 올릴 수 있고 4에서 멈춘다', async () => {
+    const { c } = await mk();
+    await c.setHuntLevelForTest(3);
+    await c.nextHuntLevel();
+    expect(c.getState().save.huntLevel).toBe(4);
+    await c.nextHuntLevel();
+    expect(c.getState().save.huntLevel).toBe(4);
+  });
+});
+
+describe('중단과 이어하기 (Review Focus 3)', () => {
+  test('2마리 찾고 새로고침하면 이어서 놀기 → 남은 3마리만 다시 숨긴다', async () => {
+    const repo = new MemoryRepository(content);
+    const a = await mk(makeFakeAR(), repo);
+    await a.c.startHuntRound(root());
+    await hideAll(a.c, a.ar);
+    a.c.beginSeeking();
+    for (const slot of [1, 3]) {
+      stand(a.ar, [slot * 1.2, 0, -1]);
+      a.c.tapWorld({ x: 200, y: 200 }, a.c.getState().epoch);
+      for (let i = 0; i < 2; i++) a.c.debugSolveStep();
+      await a.c.flush();
+    }
+    expect(a.c.getState().save.activeRun!.completedSlots).toEqual([1, 3]);
+    const foundBefore = Object.keys(a.c.getState().save.friends).sort();
+
+    const b = await mk(makeFakeAR(), repo);
+    expect(b.c.getState().canResume).toBe(true);
+    await b.c.startHuntRound(root());
+    expect(b.c.getState().app.phase).toBe('HUNT_HIDING');
+    expect(hunt(b.c).totalToHide).toBe(3);
+    expect(hunt(b.c).foundCount).toBe(2);
+    expect(b.c.getState().save.activeRun!.id).toBe(a.c.getState().save.activeRun!.id); // 새 판이 아니라 이어하기
+
+    await hideAll(b.c, b.ar, 3);
+    b.c.beginSeeking();
+    // 이어하기에서 숨긴 친구는 원래 run의 slot 0, 2, 4다
+    expect(b.ar.hunt.friends.map((f) => f.slot)).toEqual([0, 2, 4]);
+    for (const slot of [0, 2, 4]) {
+      stand(b.ar, [slot * 1.2, 0, -1]);
+      b.c.tapWorld({ x: 200, y: 200 }, b.c.getState().epoch);
+      expect(b.c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+      for (let i = 0; i < 2; i++) b.c.debugSolveStep();
+      await b.c.flush();
+    }
+    expect(b.c.getState().app.phase).toBe('HUNT_DONE');
+    // 이미 찾은 2마리의 친밀도는 다시 오르지 않았다
+    for (const id of foundBefore) expect(b.c.getState().save.friends[id]!.friendshipPoints).toBe(1);
+    expect(Object.keys(b.c.getState().save.friends)).toHaveLength(5);
+  });
+  test('XR이 강제 종료되면(ended) 찾은 건 이미 저장되어 있고 홈에서 이어서 놀 수 있다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await hideAll(c, ar);
+    c.beginSeeking();
+    stand(ar, [0, 0, -1]);
+    c.tapWorld({ x: 200, y: 200 }, c.getState().epoch);
+    for (let i = 0; i < 2; i++) c.debugSolveStep();
+    await c.flush();
+    ar.fire({ type: 'ended' });
+    await c.flush();
+    expect(c.getState().app.phase).toBe('HOME');
+    expect(c.getState().canResume).toBe(true);
+    expect(c.getState().save.activeRun!.completedSlots).toEqual([0]);
+    expect(ar.started).toBe(1); // 자동으로 세션을 다시 요청하지 않는다
+  });
+  test('쉬기(quit)도 같다: 찾은 친구는 저장되고 이어서 놀 수 있다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await hideAll(c, ar);
+    c.beginSeeking();
+    await c.quit();
+    expect(c.getState().app.phase).toBe('HOME');
+    expect(c.getState().canResume).toBe(true);
+    expect(ar.ended).toBe(1);
+  });
+  test('5마리를 모두 찾은 직후 나가면 부팅/나가기에서 판이 마무리된다', async () => {
+    const repo = new MemoryRepository(content);
+    const a = await mk(makeFakeAR(), repo);
+    await a.c.startHuntRound(root());
+    await hideAll(a.c, a.ar);
+    a.c.beginSeeking();
+    for (const slot of [0, 1, 2, 3, 4]) {
+      stand(a.ar, [slot * 1.2, 0, -1]);
+      a.c.tapWorld({ x: 200, y: 200 }, a.c.getState().epoch);
+      for (let i = 0; i < 2; i++) a.c.debugSolveStep();
+      await a.c.flush();
+    }
+    const b = await mk(makeFakeAR(), repo);
+    expect(b.c.getState().save.activeRun).toBeNull();
+    expect(b.c.getState().save.huntRoundsCompleted).toBe(1);
+    expect(b.c.getState().save.petals).toBe(1);
+  });
+});
+
+describe('추적 끊김과 일시정지', () => {
+  async function seekingOne() {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    return m;
+  }
+  test('추적이 끊기면 PAUSED(tracking), 복구돼도 자동 재개하지 않는다', async () => {
+    const { c, ar } = await seekingOne();
+    ar.fire({ type: 'tracking-lost' });
+    expect(c.getState().app).toMatchObject({ phase: 'PAUSED', pauseReason: 'tracking' });
+    ar.fire({ type: 'tracking-recovered' });
+    expect(c.getState().app.phase).toBe('PAUSED');
+    c.resume();
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+  });
+  test('크게 어긋났다고 판단되면(discontinuity) 재개할 때 다시 숨기기를 제안한다', async () => {
+    const { c, ar } = await seekingOne();
+    ar.fire({ type: 'discontinuity' });
+    expect(c.getState().app.phase).toBe('PAUSED');
+    expect(hunt(c).offerRehide).toBe(true);
+    c.resume();
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+    c.rehide();
+    expect(c.getState().app.phase).toBe('HUNT_HIDING');
+    expect(hunt(c).hiddenCount).toBe(0);
+    expect(c.getState().save.activeRun!.completedSlots).toEqual([]); // 이미 찾은 건 유지
+  });
+  test('탭이 숨겨지면 즉시 일시정지', async () => {
+    const { c } = await seekingOne();
+    c.setDocumentHidden(true);
+    expect(c.getState().app).toMatchObject({ phase: 'PAUSED', pauseReason: 'hidden' });
+  });
+  test('걸어 다니며 찾는 동안에는 무입력 30초 정지가 세어지지 않는다', async () => {
+    const { c } = await seekingOne();
+    for (let i = 0; i < 1400; i++) c.tick(50); // 70초
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+  });
+  test('숨기는 동안도 30초 정지가 세어지지 않는다 (보호자가 천천히 숨긴다)', async () => {
+    const { c } = await mk();
+    await c.startHuntRound(root());
+    for (let i = 0; i < 1400; i++) c.tick(50);
+    expect(c.getState().app.phase).toBe('HUNT_HIDING');
+  });
+  test('부탁 놀이·캐치 중에는 30초 무입력이면 정지한다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await hideAll(c, ar);
+    c.beginSeeking();
+    stand(ar, [0, 0, -1]);
+    c.tapWorld({ x: 200, y: 200 }, c.getState().epoch);
+    for (let i = 0; i < 700; i++) c.tick(50);
+    expect(c.getState().app).toMatchObject({ phase: 'PAUSED', pauseReason: 'inactive' });
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
+  });
+});
