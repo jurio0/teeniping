@@ -45,6 +45,8 @@ export interface UiState {
   lastCaughtId: string | null;
   arSupport: ARSupport;
   canResume: boolean;
+  /** 저장소가 새로고침 뒤에도 남는가 (메모리 대체면 false) */
+  persistent: boolean;
   activeSlotIndex: number;
   /** 이어서 놀 모험의 id (모험 선택 카드용) */
   episodeId: string | null;
@@ -109,6 +111,7 @@ export class GameController {
       lastCaughtId: this.lastCaughtId,
       arSupport: this.arSupport,
       canResume: !!run && run.completedSlots.length < GAME_CONFIG.encounterCount,
+      persistent: this.d.repo.persistent,
       activeSlotIndex: run?.activeSlotIndex ?? 0,
       episodeId: run?.episodeId ?? (this.save ? nextStoryEpisodeId(this.save, this.d.content) : null),
       scene: this.scene,
@@ -659,7 +662,43 @@ export class GameController {
     placeFriend: (slot: number, id: string) => this.editGarden((s) => gardenOps.placeFriend(s, slot, id)),
     clearFriend: (slot: number) => this.editGarden((s) => gardenOps.clearFriend(s, slot)),
     setBackground: (worldId: string) => this.editGarden((s) => gardenOps.setBackground(s, worldId, this.d.content)),
+    /** `되돌리기` 1단계: 편집 직전의 정원 배치로 복원한다 */
+    restore: (garden: SaveV1['garden']) => this.editGarden((s) => ({ ...s, revision: s.revision + 1, garden })),
   };
+
+  async setFavorite(characterId: string | null): Promise<void> {
+    if (characterId !== null && !(characterId in this.save.friends)) return;
+    if (this.save.favoriteCharacterId === characterId) return;
+    await this.editGarden((s) => ({ ...s, revision: s.revision + 1, favoriteCharacterId: characterId }));
+  }
+
+  // ───────── 보호자: 백업 / 초기화 ─────────
+  exportJson(): Promise<string> {
+    return this.d.repo.exportJson();
+  }
+
+  /** 검증에 실패하면 던지고 현재 기록은 그대로 둔다 */
+  async importJson(text: string): Promise<void> {
+    await this.flush();
+    this.save = await this.d.repo.importJson(text);
+    this.notice = this.d.repo.persistent ? null : 'storage-unavailable';
+    this.d.audio.setSettings(this.save.settings);
+    this.emit();
+  }
+
+  /** 보호자 화면에서 한 번 더 확인한 뒤에만 호출한다. 직전 기록은 저장소 백업에 남는다 */
+  async resetAll(): Promise<void> {
+    await this.flush();
+    const fresh = createDefaultSave(this.iso(), this.d.content);
+    const loaded = await this.d.repo.load();
+    const revision = loaded.kind === 'ok' ? loaded.save.revision + 1 : 1;
+    const next = { ...fresh, revision };
+    if (!(await this.commit(next))) return;
+    this.resetEncounter();
+    this.app = { ...initialAppState, phase: 'HOME' };
+    this.epoch++;
+    this.emit();
+  }
 
   private async editGarden(fn: (s: SaveV1) => SaveV1): Promise<void> {
     const next = fn(this.save);

@@ -2,6 +2,8 @@ import { useRef, useState, type ReactElement } from 'react';
 import { AdventureComplete } from '../ui/AdventureComplete';
 import { AdventureSelect } from '../ui/AdventureSelect';
 import { FriendCard } from '../ui/FriendCard';
+import { Garden } from '../ui/Garden';
+import { ParentPanel } from '../ui/ParentPanel';
 import { Home } from '../ui/Home';
 import { Encounter, PauseOverlay } from '../ui/Encounter';
 import { ModeSelect } from '../ui/ModeSelect';
@@ -27,12 +29,8 @@ function IntroScreen() {
 /** 단계(phase)에 맞는 화면 하나를 보여 준다. 놀이 중 화면(Encounter)과 정원/보호자는 이후 태스크에서 연결한다. */
 export function App() {
   const ui = useUi();
-  const { audio } = useApp();
   const root = useRef<HTMLDivElement>(null);
   const [parentOpen, setParentOpen] = useState(false);
-  void audio;
-  void parentOpen;
-  void setParentOpen;
 
   const { phase } = ui.app;
   let screen: ReactElement;
@@ -59,6 +57,9 @@ export function App() {
     case 'REWARD_CHOICE':
       screen = <RewardChoice />;
       break;
+    case 'GARDEN':
+      screen = <Garden onParent={() => setParentOpen(true)} />;
+      break;
     case 'INTRO':
       screen = <IntroScreen />;
       break;
@@ -84,6 +85,7 @@ export function App() {
   return (
     <div className="app" ref={root} data-ar={ui.app.mode === 'ar'} data-phase={phase}>
       {screen}
+      {parentOpen && <ParentPanel onClose={() => setParentOpen(false)} />}
       {ui.caption && !['FIND', 'REQUEST', 'CAPTURE'].includes(phase) && (
         <div className="caption" role="status" data-testid="caption">{ui.caption}</div>
       )}

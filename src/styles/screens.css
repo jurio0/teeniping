@@ -162,3 +162,14 @@
 /* 놀이 중 자막: 선택지를 가리지 않도록 무대 위쪽에 둔다 */
 .caption.in-stage { position: absolute; top: calc(var(--safe-top) + 150px); bottom: auto; }
 .option.hint[disabled] { opacity: 1; }
+
+/* 정원 편집 */
+.garden-screen { position: relative; }
+.garden-stage[data-world='w1'] { background: linear-gradient(#fdf1ff, var(--mint)); }
+.deco-stage { margin-top: 0; }
+.garden-stage .slot { flex-direction: column; gap: 2px; }
+.garden-view-only .editor { display: none; }
+.garden-view-only .slot { border-color: transparent; background: transparent; }
+
+/* 정원에서는 자막을 화면 위쪽에 둬서 보관함 버튼처럼 보이지 않게 한다 */
+[data-phase='GARDEN'] .caption { top: calc(var(--safe-top) + 6px); bottom: auto; }

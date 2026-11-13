@@ -470,3 +470,58 @@ describe('single-writer (다른 창이 이미 놀고 있을 때)', () => {
     expect((await repo.load()).kind).toBe('empty');
   });
 });
+
+describe('정원·보호자 지원 (Task 20)', () => {
+  async function withReward(): Promise<{ c: GameController; repo: MemoryRepository }> {
+    const repo = new MemoryRepository(content);
+    const c = await newController(repo);
+    await c.confirmAdventure();
+    await c.chooseMode('flat');
+    await playAdventure(c);
+    await c.finishAdventure();
+    await c.pickReward('w1-flower-pot');
+    return { c, repo };
+  }
+
+  test('정원 배치 후 setGarden으로 한 단계 되돌릴 수 있다', async () => {
+    const { c } = await withReward();
+    const before = c.getState().save.garden;
+    await c.garden.placeDecoration(0, 'w1-flower-pot');
+    expect(c.getState().save.garden.decorationSlots[0]).toBe('w1-flower-pot');
+    await c.garden.restore(before);
+    expect(c.getState().save.garden.decorationSlots[0]).toBeNull();
+    expect(c.getState().save.ownedDecorationIds).toEqual(['w1-flower-pot']);
+  });
+
+  test('좋아하는 친구를 바꾸면 저장된다 (소유한 친구만)', async () => {
+    const { c, repo } = await withReward();
+    await c.setFavorite('chachaping');
+    expect(c.getState().save.favoriteCharacterId).toBe('chachaping');
+    await c.setFavorite('kikiping'); // 아직 만나지 않은 친구
+    expect(c.getState().save.favoriteCharacterId).toBe('chachaping');
+    const r = await repo.load();
+    expect(r.kind === 'ok' && r.save.favoriteCharacterId).toBe('chachaping');
+  });
+
+  test('내보내기 → 초기화 → 가져오기로 되돌린다', async () => {
+    const { c } = await withReward();
+    const json = await c.exportJson();
+    await c.resetAll();
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
+    expect(c.getState().save.ownedDecorationIds).toEqual([]);
+    await c.importJson(json);
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(3);
+    expect(c.getState().save.ownedDecorationIds).toEqual(['w1-flower-pot']);
+  });
+
+  test('잘못된 가져오기는 거부하고 현재 기록은 그대로', async () => {
+    const { c } = await withReward();
+    await expect(c.importJson('{"schemaVersion":2}')).rejects.toThrow();
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(3);
+  });
+
+  test('persistent 여부를 상태로 노출한다', async () => {
+    const { c } = await withReward();
+    expect(c.getState().persistent).toBe(false);
+  });
+});
