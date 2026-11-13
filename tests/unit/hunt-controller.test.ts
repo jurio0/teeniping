@@ -527,3 +527,155 @@ describe('이어하기 판 선택 (존재하는 hunt 판을 새로 만들지 않
     expect(b.c.getState().save.activeRun!.slots.map((s) => s.characterId)).toEqual(ids);
   });
 });
+
+describe('이전된 안전 규칙: 일시정지·입력·휴식 (사냥 놀이 중)', () => {
+  /** 하츄핑을 찾아 하트 캐치 단계까지 진행한 상태 */
+  async function atCapture() {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    m.c.debugSolveStep(); // 부탁 → 캐치 단계
+    expect(m.c.getState().capture).not.toBeNull();
+    return m;
+  }
+
+  test("일시정지(hidden) 동안 press + tick이 하트 hold를 누적하지 않는다", async () => {
+    const { c } = await atCapture();
+    const epoch = c.getState().epoch;
+    c.press(epoch);
+    c.tick(300);
+    const before = c.getState().capture!.progress;
+    expect(before).toBeGreaterThan(0);
+    c.pause('hidden');
+    c.tick(5000);
+    c.press(c.getState().epoch);
+    c.tick(5000);
+    c.resume();
+    expect(c.getState().capture!.progress).toBeCloseTo(before, 5);
+    expect(c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+  });
+
+  test('일시정지가 눌러 둔 hold를 해제한다 (돌아와도 눌린 채로 시작하지 않는다)', async () => {
+    const { c } = await atCapture();
+    c.press(c.getState().epoch);
+    c.pause('hidden');
+    c.resume();
+    c.tick(2000);
+    expect(c.getState().capture!.done).toBe(false);
+  });
+
+  test('PAUSED 중에는 낡은 입력이 놀이를 진행시키지 못한다', async () => {
+    const { c } = await atCapture();
+    const epoch = c.getState().epoch;
+    c.pause('hidden');
+    c.press(epoch);
+    c.release(epoch);
+    c.act({ type: 'hold', ms: 5000 }, epoch);
+    expect(c.getState().app.phase).toBe('PAUSED');
+    expect(c.getState().capture!.progress).toBe(0);
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
+  });
+
+  test('시범 시간은 30초 무입력에 포함되지 않는다 (시범만 보고 있어도 정지하지 않는다)', async () => {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    expect(m.c.getState().plan!.demo).toBe(true); // 첫 gift는 시범이 있다
+    for (let i = 0; i < 25; i++) m.c.tick(50); // 1.25초, 시범 중
+    expect((m.c.getState().mini as { demoing: boolean }).demoing).toBe(true);
+    expect(m.c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+  });
+
+  test('시범이 끝난 뒤 30초 무입력이면 PAUSED(inactive)이고 자동 캐치/보상은 없다', async () => {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    for (let i = 0; i < 40; i++) m.c.tick(50); // 시범 1.5초가 지나간다
+    for (let i = 0; i < 580; i++) m.c.tick(50); // 29초
+    expect(m.c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+    for (let i = 0; i < 60; i++) m.c.tick(50); // 누적 32초
+    expect(m.c.getState().app).toMatchObject({ phase: 'PAUSED', pauseReason: 'inactive' });
+    expect(Object.keys(m.c.getState().save.friends)).toHaveLength(0);
+  });
+
+  test('breakMinutes 이상 능동 플레이한 뒤 한 마리를 찾으면 휴식 안내가 뜨고, 쉬기/계속이 모두 가능하다', async () => {
+    const m = await mk();
+    await m.c.saveSettings({ breakMinutes: 5 });
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    // 능동 플레이(부탁·캐치) 5분을 흉내 낸다: 입력 사이에 짧은 tick을 반복
+    for (let i = 0; i < 6100; i++) {
+      m.c.tick(50);
+      if (i % 400 === 0) m.c.press(m.c.getState().epoch), m.c.release(m.c.getState().epoch);
+    }
+    expect(m.c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+    for (let k = 0; k < 2; k++) m.c.debugSolveStep();
+    await m.c.flush();
+    expect(m.c.getState().notice).toBe('rest');
+    expect(m.c.getState().app.phase).toBe('HUNT_SEEKING'); // 쉬라고 안내할 뿐 강제로 끊지 않는다
+  });
+
+  test('쉬기 안내는 쉬러 나가면 지워진다', async () => {
+    const m = await mk();
+    await m.c.saveSettings({ breakMinutes: 5 });
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    for (let i = 0; i < 6100; i++) {
+      m.c.tick(50);
+      if (i % 400 === 0) m.c.press(m.c.getState().epoch), m.c.release(m.c.getState().epoch);
+    }
+    for (let k = 0; k < 2; k++) m.c.debugSolveStep();
+    await m.c.flush();
+    expect(m.c.getState().notice).toBe('rest');
+    await m.c.quit();
+    expect(m.c.getState().notice).toBeNull();
+  });
+});
+
+describe('이전된 안전 규칙: 겹친 저장 (사냥)', () => {
+  test('마지막 한 마리를 찾은 직후 finishHunt를 더블 탭해도 save-failed가 되지 않는다', async () => {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    for (let i = 0; i < 5; i++) {
+      stand(m.ar, [i * 1.2, 0, -1]);
+      m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+      for (let k = 0; k < 2; k++) m.c.debugSolveStep();
+      await m.c.flush();
+    }
+    await Promise.all([m.c.finishHunt(), m.c.finishHunt()]);
+    expect(m.c.getState().storageIssue).not.toBe('save-failed');
+    expect(m.c.getState().save.huntRoundsCompleted).toBe(1);
+  });
+  test('설정 저장이 캐치 저장과 겹쳐도 캐치가 유실되지 않는다', async () => {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await hideAll(m.c, m.ar);
+    m.c.beginSeeking();
+    stand(m.ar, [0, 0, -1]);
+    m.c.tapWorld({ x: 200, y: 200 }, m.c.getState().epoch);
+    m.c.debugSolveStep(); // 캐치 단계
+    const p = m.c.saveSettings({ sound: false });
+    m.c.debugSolveStep(); // 캐치 완료
+    await p;
+    await m.c.flush();
+    expect(Object.keys(m.c.getState().save.friends)).toHaveLength(1);
+    expect(m.c.getState().save.settings.sound).toBe(false);
+  });
+});

@@ -392,7 +392,7 @@ export class GameController {
     // 시간 기반 연출(열림 500ms, echo 반응 등)은 짧게 흘려보내 마무리한다.
     for (let i = 0; i < 80 && !s.done && this.epoch === epoch; i++) {
       this.tick(50);
-      if ((this.app.phase === 'REQUEST' || this.app.phase === 'HUNT_ENCOUNTER') && this.mini === s) for (const a of s.debugSolution()) this.act(a, this.epoch);
+      if (this.app.phase === 'HUNT_ENCOUNTER' && this.mini === s) for (const a of s.debugSolution()) this.act(a, this.epoch);
     }
     return true;
   }
@@ -789,23 +789,7 @@ export class GameController {
   // ───────── 시간 ─────────
   /** 프레임 루프에서 호출. wallDtMs는 실제 경과 시간이며 여기서 clamp한다. */
   tick(wallDtMs: number): void {
-    const dt = clampDt(wallDtMs);
-    if (this.tickHunt(dt)) return;
-    const playing = ['FIND', 'REQUEST', 'CAPTURE'].includes(this.app.phase);
-    if (!playing) return;
-    this.activeMs += dt;
-    // 시범(demoing)은 무응답으로 세지 않는다. 시범이 끝나면 자동으로 다시 센다.
-    const view = this.currentSession()?.view() as { demoing?: boolean } | null | undefined;
-    this.inactivity.setCounting(!view?.demoing);
-    this.inactivity.tick(dt);
-    if (this.inactivity.stage >= 1) {
-      this.pause('inactive');
-      return;
-    }
-    const s = this.currentSession();
-    s?.tick(dt);
-    this.afterStep();
-    this.emit();
+    this.tickHunt(clampDt(wallDtMs));
   }
 
   /**
@@ -844,7 +828,7 @@ export class GameController {
 
   // ───────── 일시정지 / 재개 / 종료 ─────────
   pause(reason: PauseReason): void {
-    if (!['AR_PLACEMENT', 'INTRO', 'FIND', 'REQUEST', 'CAPTURE', 'FRIEND_CARD', 'HUNT_HIDING', 'HUNT_SEEKING', 'HUNT_ENCOUNTER'].includes(this.app.phase)) return;
+    if (!['HUNT_HIDING', 'HUNT_SEEKING', 'HUNT_ENCOUNTER'].includes(this.app.phase)) return;
     // 눌러 둔 hold를 해제한다 (보이지 않는 동안 누르기가 누적되지 않는다)
     this.currentSession()?.act({ type: 'cancel' });
     this.d.audio.stopVoice();
