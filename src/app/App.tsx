@@ -11,6 +11,11 @@ import { ArPlacement } from '../ui/ArPlacement';
 import { RewardChoice } from '../ui/RewardChoice';
 import { useApp, useUi } from './store';
 import { StorageBanner } from '../ui/StorageBanner';
+import { ArRequired } from '../ui/ArRequired';
+import { HuntComplete } from '../ui/HuntComplete';
+import { HuntEncounter } from '../ui/HuntEncounter';
+import { HuntHiding } from '../ui/HuntHiding';
+import { HuntHud } from '../ui/HuntHud';
 
 function IntroScreen() {
   const { controller, content } = useApp();
@@ -62,6 +67,18 @@ export function App() {
     case 'AR_PLACEMENT':
       screen = <ArPlacement />;
       break;
+    case 'HUNT_HIDING':
+      screen = <HuntHiding />;
+      break;
+    case 'HUNT_SEEKING':
+      screen = <HuntHud />;
+      break;
+    case 'HUNT_ENCOUNTER':
+      screen = <HuntEncounter />;
+      break;
+    case 'HUNT_DONE':
+      screen = <HuntComplete />;
+      break;
     case 'GARDEN':
       screen = <Garden onParent={() => setParentOpen(true)} />;
       break;
@@ -77,7 +94,7 @@ export function App() {
       const back = ui.app.returnState?.phase;
       screen = (
         <>
-          {back === 'FRIEND_CARD' ? <FriendCard /> : back === 'FIND' || back === 'REQUEST' || back === 'CAPTURE' ? <Encounter /> : back === 'AR_PLACEMENT' ? <ArPlacement /> : <IntroScreen />}
+          {back === 'FRIEND_CARD' ? <FriendCard /> : back === 'FIND' || back === 'REQUEST' || back === 'CAPTURE' ? <Encounter /> : back === 'AR_PLACEMENT' ? <ArPlacement /> : back === 'HUNT_HIDING' ? <HuntHiding /> : back === 'HUNT_SEEKING' ? <HuntHud /> : back === 'HUNT_ENCOUNTER' ? <HuntEncounter /> : <IntroScreen />}
           <PauseOverlay />
         </>
       );

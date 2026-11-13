@@ -127,7 +127,7 @@ function PeekPanel({ view, epoch }: { view: PeekView | null | undefined | false;
   );
 }
 
-function RequestPanel({ kind, view, epoch, demo }: { kind: string; view: unknown; epoch: number; demo: boolean }) {
+export function RequestPanel({ kind, view, epoch, demo }: { kind: string; view: unknown; epoch: number; demo: boolean }) {
   switch (kind) {
     case 'gift':
       return <GiftPanel view={view as GiftView} epoch={epoch} />;
@@ -265,7 +265,7 @@ function BloomPanel({ view, epoch, demo }: { view: BloomView; epoch: number; dem
   );
 }
 
-function CapturePanel({ epoch }: { epoch: number }) {
+export function CapturePanel({ epoch }: { epoch: number }) {
   const { controller } = useApp();
   const ui = useUi();
   const view = ui.capture!;

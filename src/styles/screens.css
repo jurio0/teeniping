@@ -184,3 +184,35 @@
 /* 저장 문제 배너 */
 .storage-banner { position: absolute; left: calc(var(--gutter) + var(--safe-left)); right: calc(var(--gutter) + var(--safe-right)); top: calc(var(--safe-top) + 80px); z-index: 12; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; box-shadow: var(--shadow-toy); }
 .storage-banner .btn { min-height: var(--touch-min); font-size: 18px; }
+
+/* ───────── 숨바꼭질 ───────── */
+.hunt-hiding, .hunt-hud, .hunt-encounter { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 12px) calc(var(--gutter) + var(--safe-right)) calc(var(--safe-bottom) + 16px) calc(var(--gutter) + var(--safe-left)); gap: 8px; }
+.hunt-hiding-panel { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--radius-card); background: var(--hud); box-shadow: var(--shadow-toy); }
+.hunt-hiding-panel .btn-primary { min-height: 80px; font-size: 24px; }
+
+/* 월드 입력 층: 화면 전체를 덮되 버튼들은 그 위에 있다 */
+.hunt-hud { pointer-events: none; }
+.hunt-hud > * { pointer-events: auto; }
+.hunt-tap-layer { position: absolute; inset: 0; z-index: 0; pointer-events: auto; touch-action: none; }
+.hunt-top, .hunt-bottom { position: relative; z-index: 2; }
+.hunt-top { align-items: center; }
+.hunt-bottom { margin-top: auto; display: flex; justify-content: center; }
+.hunt-bottom .btn { min-width: 160px; }
+
+.hunt-slots { display: flex; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--hud); box-shadow: var(--shadow-toy); }
+.hunt-slot { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--lavender); font-size: 20px; font-weight: 800; color: var(--pink-deep); overflow: hidden; }
+.hunt-slot.found { background: var(--yellow); }
+.hunt-slot img { height: 36px; width: auto; }
+.hunt-slot .magic-card { padding: 0; background: transparent; box-shadow: none; }
+.hunt-slot .magic-card-name { display: none; }
+.hunt-slot .magic-card svg { width: 24px; height: 24px; }
+
+.hunt-nudge { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); z-index: 3; background: var(--hud); border-radius: 18px; padding: 10px 16px; font-size: 22px; font-weight: 800; box-shadow: var(--shadow-toy); pointer-events: none; }
+
+.hunt-arrow { position: absolute; z-index: 3; margin: -32px 0 0 -32px; border-radius: 50%; background: rgba(245, 138, 181, 0.95); color: #fff; display: grid; place-items: center; box-shadow: 0 4px 0 rgba(109, 70, 95, 0.25); pointer-events: none; }
+.hunt-arrow svg { width: 40px; height: 40px; }
+.hunt-arrow-dist { position: absolute; bottom: -20px; font-size: 13px; font-weight: 800; color: var(--ink); background: rgba(255, 255, 255, 0.92); border-radius: 8px; padding: 0 6px; }
+
+/* 찾은 뒤 놀이 */
+.hunt-portrait { flex: 0 0 auto; display: grid; place-items: center; padding: 6px; border-radius: var(--radius-card); background: rgba(255, 255, 255, 0.55); }
+.app[data-ar='true'] .hunt-encounter .hud-bottom { margin-top: auto; }
