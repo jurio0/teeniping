@@ -525,3 +525,33 @@ describe('정원·보호자 지원 (Task 20)', () => {
     expect(c.getState().persistent).toBe(false);
   });
 });
+
+describe('시범이 있는 부탁에서도 30초 무입력 정지가 동작한다 (회귀)', () => {
+  test('첫 하츄핑 gift(시범 있음): 시범이 끝난 뒤 30초 무입력이면 PAUSED(inactive)', async () => {
+    const c = await newController();
+    await c.confirmAdventure();
+    await c.chooseMode('flat');
+    c.startTap();
+    solveStep(c); // 발견 → REQUEST (plan.demo === true)
+    expect(c.getState().app.phase).toBe('REQUEST');
+    expect(c.getState().plan!.demo).toBe(true);
+    for (let i = 0; i < 40; i++) c.tick(50); // 시범 1.5초가 지나간다
+    // 시범이 끝난 뒤의 시간만 무응답으로 센다
+    for (let i = 0; i < 580; i++) c.tick(50); // 29초
+    expect(c.getState().app.phase).toBe('REQUEST');
+    for (let i = 0; i < 60; i++) c.tick(50); // 누적 32초
+    expect(c.getState().app).toMatchObject({ phase: 'PAUSED', pauseReason: 'inactive' });
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
+  });
+
+  test('시범 중의 시간은 무응답으로 세지 않는다 (시범만 보고 있어도 정지하지 않는다)', async () => {
+    const c = await newController();
+    await c.confirmAdventure();
+    await c.chooseMode('flat');
+    c.startTap();
+    solveStep(c);
+    for (let i = 0; i < 25; i++) c.tick(50); // 1.25초, 시범 중
+    expect(c.getState().app.phase).toBe('REQUEST');
+    expect((c.getState().mini as { demoing: boolean }).demoing).toBe(true);
+  });
+});

@@ -441,7 +441,7 @@ export class GameController {
       this.dispatch({ type: 'FOUND' });
       const plan = this.plan!;
       this.mini = createMiniGame(plan);
-      this.inactivity.setCounting(!plan.demo);
+      this.inactivity.reset();
       this.refreshStage('request');
       void this.d.audio.playCue(plan.miniGameId);
     } else if (phase === 'REQUEST' && this.mini?.done) {
@@ -557,6 +557,9 @@ export class GameController {
     const playing = ['FIND', 'REQUEST', 'CAPTURE'].includes(this.app.phase);
     if (!playing) return;
     this.activeMs += dt;
+    // 시범(demoing)은 무응답으로 세지 않는다. 시범이 끝나면 자동으로 다시 센다.
+    const view = this.currentSession()?.view() as { demoing?: boolean } | null | undefined;
+    this.inactivity.setCounting(!view?.demoing);
     this.inactivity.tick(dt);
     if (this.inactivity.stage >= 1) {
       this.pause('inactive');
