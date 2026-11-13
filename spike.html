@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>AR 걷기 시험 (버릴 코드)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: 'Apple SD Gothic Neo','Noto Sans KR',sans-serif; background: #FFF8EE; color: #49354F; }
+  #overlay { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
+  #intro { position: absolute; inset: 0; padding: 24px; display: flex; flex-direction: column; gap: 14px; justify-content: center; background: #FFF8EE; }
+  body.in-ar #intro { display: none; }
+  #hud { display: none; position: absolute; inset: 0; pointer-events: none; }
+  body.in-ar #hud { display: block; }
+  #tap { position: absolute; inset: 0; pointer-events: auto; }
+  .panel { position: absolute; background: rgba(255,255,255,.92); border-radius: 14px; padding: 8px 12px; font-size: 13px; line-height: 1.5; pointer-events: none; }
+  #tele { top: calc(env(safe-area-inset-top) + 8px); left: 8px; max-width: 58%; }
+  #slots { top: calc(env(safe-area-inset-top) + 8px); right: 8px; display: flex; gap: 6px; font-size: 18px; font-weight: 800; }
+  #slots span { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #DAD0F6; }
+  #slots span.on { background: #F58AB5; font-size: 12px; }
+  #hint { top: 42%; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: 800; text-align: center; white-space: nowrap; }
+  #toast { bottom: calc(env(safe-area-inset-bottom) + 190px); left: 50%; transform: translateX(-50%); font-size: 18px; font-weight: 700; display: none; }
+  #bar { position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
+  #intro button { flex: none; width: 100%; }
+  button { font: inherit; min-height: 64px; flex: 1 1 28%; border: 0; border-radius: 18px; background: #fff; font-size: 17px; font-weight: 800; box-shadow: 0 5px 0 rgba(109,70,95,.18); color: #49354F; }
+  button.primary { background: #F58AB5; }
+  button[aria-pressed='true'] { background: #FFE49A; }
+  h1 { margin: 0; font-size: 24px; } p { margin: 0; line-height: 1.5; } .warn { background:#FFE49A; padding:10px 12px; border-radius:12px; }
+</style>
+</head>
+<body>
+<div id="overlay">
+  <div id="intro">
+    <h1>AR 걷기 시험</h1>
+    <p class="warn">버릴 시험 페이지예요. 게임이 아니라 &quot;걸어 다녀도 하트가 제자리에 있는가&quot;를 재는 용도예요.</p>
+    <p id="support">AR 지원 확인 중…</p>
+    <p>순서: 시작 → 바닥 비추기 → <b>기준 표식 놓기</b> → 방을 한 바퀴 걷고 돌아와 오차 확인 → <b>스캔 시작</b>(방 훑기) → <b>스캔 끝</b> → <b>자동 숨기기</b> → 찾기</p>
+    <button id="start" class="primary">AR 시작</button>
+    <p id="startmsg"></p>
+  </div>
+  <div id="hud">
+    <div id="tap"></div>
+    <div id="tele" class="panel"></div>
+    <div id="slots" class="panel"></div>
+    <div id="hint" class="panel"></div>
+    <div id="toast" class="panel"></div>
+    <div id="bar">
+      <button id="bMarker">기준 표식 놓기</button>
+      <button id="bScan" aria-pressed="false">스캔 시작</button>
+      <button id="bHide" class="primary">자동 숨기기</button>
+      <button id="bAnchor" aria-pressed="true">앵커 사용 켜짐</button>
+      <button id="bEnd">끝내기</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="/spike/spike.ts"></script>
+</body>
+</html>
