@@ -18,7 +18,11 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const NAMES = ['하츄핑', '차차핑', '바로핑', '라라핑', '부끄핑'];
 const COLORS = [0xf58ab5, 0x8fd3b0, 0x9fd8ff, 0xdad0f6, 0xffe49a];
 
-const REVEAL_DIST_M = 1.2; // 이 안에 들어오고 화면에 보일 때만 '짠!' 하고 나타난다
+// 멀리서도 시야에 들어오면 보인다. 멀수록 작은 반짝이, 가까울수록 커지며 친구 모습이 된다.
+const FAR_VISIBLE_M = 8; // 이보다 멀면 보이지 않는다
+const FRIEND_FORM_M = 1.5; // 이 안에서는 반짝이가 아니라 친구 모습으로 보인다
+const FAR_SCALE = 0.5; // 멀리서의 크기 배율 (0.09m 구의 절반)
+const ARROW_EDGE_PX = 56;
 const MIN_SPOT_GAP_M = 0.8; // 숨는 자리 사이 최소 거리
 const SCAN_SAMPLE_GAP_M = 0.25; // 스캔 점 간격
 const TOUCH_MIN_PX = 64;
@@ -80,6 +84,14 @@ function marker(color: number, h: number): THREE.Mesh {
 function friendMesh(color: number): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 16), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 }));
   m.geometry.translate(0, 0.09, 0);
+  // 멀리서도 눈에 띄도록 같은 색의 후광을 두른다 (깊이 테스트 없이 항상 보임)
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false }),
+  );
+  halo.geometry.translate(0, 0.09, 0);
+  halo.name = 'halo';
+  m.add(halo);
   m.visible = false;
   scene.add(m);
   return m;
@@ -333,31 +345,102 @@ function autoHide(): void {
 }
 
 function updateHidden(): void {
+  const hint = $('hint');
   if (state.hiding) {
-    for (const h of state.hidden) h.mesh.visible = true;
-    const hint = $('hint');
+    for (const h of state.hidden) {
+      h.mesh.visible = true;
+      h.mesh.scale.setScalar(1);
+    }
+    hideArrows();
     hint.style.display = 'block';
     hint.textContent = `숨기는 중 ${state.hidden.length}/${MAX_HIDDEN}`;
     return;
   }
-  let nearest = Infinity;
+  let remaining = 0;
+  let nearest: (typeof state.hidden)[number] | null = null;
+  let nearestD = Infinity;
   for (const h of state.hidden) {
-    if (h.found) continue;
+    if (h.found) {
+      h.mesh.visible = false;
+      continue;
+    }
+    remaining++;
     const d = dist(h.pos, state.cam);
-    nearest = Math.min(nearest, d);
-    const visibleNow = d < REVEAL_DIST_M && isInView(h.pos);
-    h.revealed = visibleNow;
-    h.mesh.visible = visibleNow;
-    if (visibleNow) h.mesh.position.y = h.pos[1] + Math.sin(performance.now() / 250) * 0.01;
+    if (d < nearestD) {
+      nearestD = d;
+      nearest = h;
+    }
+    const inView = isInView(h.pos) && d < FAR_VISIBLE_M;
+    h.revealed = inView; // 눌러서 찾을 수 있는 상태
+    h.mesh.visible = inView;
+    if (inView) {
+      // 멀수록 작고, 가까울수록 커진다. 1.5m 안에서는 원래 크기(친구 모습)
+      const t = Math.min(1, Math.max(0, (FAR_VISIBLE_M - d) / (FAR_VISIBLE_M - FRIEND_FORM_M)));
+      h.mesh.scale.setScalar(FAR_SCALE + (1 - FAR_SCALE) * t);
+      const halo = h.mesh.getObjectByName('halo');
+      if (halo) halo.visible = d >= FRIEND_FORM_M; // 가까우면 후광 대신 친구 모습만
+      h.mesh.position.y = h.pos[1] + Math.sin(performance.now() / 250) * 0.01;
+    }
   }
-  const hint = $('hint');
-  if (!state.hidden.length || nearest === Infinity) {
-    hint.textContent = state.hidden.length ? '다 찾았어요! 🎉' : state.scanning ? '방을 천천히 훑어 주세요' : '';
-    hint.style.display = hint.textContent ? 'block' : 'none';
+  if (!state.hidden.length) {
+    hint.style.display = state.scanning ? 'block' : 'none';
+    hint.textContent = state.scanning ? '방을 천천히 훑어 주세요' : '';
+    hideArrows();
     return;
   }
-  hint.style.display = 'block';
-  hint.textContent = nearest < 0.6 ? '🔥 바로 앞이에요!' : nearest < 1.5 ? '😊 따끈따끈' : nearest < 3 ? '🙂 미지근' : '🥶 차가워요';
+  if (remaining === 0) {
+    hint.style.display = 'block';
+    hint.textContent = '다 찾았어요! 🎉';
+    hideArrows();
+    return;
+  }
+  // 문자 힌트 대신: 가장 가까운 친구가 시야 밖이면 가장자리 화살표로 방향을 알려 준다
+  hint.style.display = 'none';
+  if (nearest && !nearest.revealed) showArrow(nearest.pos, nearestD);
+  else hideArrows();
+}
+
+// 화면 가장자리 화살표 (시야 밖 친구의 방향)
+function arrowEl(): HTMLElement {
+  let el = document.getElementById('arrow');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'arrow';
+    el.style.cssText = 'position:absolute;z-index:3;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(245,138,181,.95);display:none;place-items:center;font-size:30px;color:#fff;pointer-events:none;box-shadow:0 4px 0 rgba(109,70,95,.25)';
+    el.innerHTML = '<span id="arrowIcon" style="display:block">➤</span><small id="arrowDist" style="position:absolute;bottom:-18px;font-size:12px;font-weight:800;color:#49354F;background:rgba(255,255,255,.9);border-radius:8px;padding:0 6px"></small>';
+    $('hud').appendChild(el);
+  }
+  return el;
+}
+function hideArrows(): void {
+  arrowEl().style.display = 'none';
+}
+const arrowTmp = new THREE.Vector3();
+function showArrow(p: V3, d: number): void {
+  const el = arrowEl();
+  arrowTmp.set(...p).project(camera);
+  let x = arrowTmp.x;
+  let y = arrowTmp.y;
+  if (arrowTmp.z > 1) {
+    // 카메라 뒤에 있으면 투영이 뒤집힌다 → 반대로 돌려서 "뒤쪽"을 가리키게 한다
+    x = -x;
+    y = -y;
+  }
+  const len = Math.hypot(x, y) || 1;
+  // 방향만 쓰고 화면 가장자리에 붙인다
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const cx = w / 2;
+  const cy = h / 2;
+  const dx = x / len;
+  const dy = -y / len;
+  const scale = Math.min((cx - ARROW_EDGE_PX) / Math.abs(dx || 1e-6), (cy - ARROW_EDGE_PX - 120) / Math.abs(dy || 1e-6));
+  el.style.left = `${cx + dx * scale}px`;
+  el.style.top = `${cy + dy * scale}px`;
+  el.style.display = 'grid';
+  const icon = document.getElementById('arrowIcon')!;
+  icon.style.transform = `rotate(${(Math.atan2(dy, dx) * 180) / Math.PI}deg)`;
+  document.getElementById('arrowDist')!.textContent = `${d.toFixed(1)}m`;
 }
 
 const proj = new THREE.Vector3();
@@ -379,7 +462,7 @@ $('tap').addEventListener('pointerdown', (e) => {
     const sx = ((proj.x + 1) / 2) * w;
     const sy = ((1 - proj.y) / 2) * h;
     const d = Math.hypot(e.clientX - sx, e.clientY - sy);
-    if (d <= Math.max(TOUCH_MIN_PX / 2, 48) && d < hitD) {
+    if (d <= Math.max(TOUCH_MIN_PX / 2, 40) && d < hitD) {
       hit = f;
       hitD = d;
     }
