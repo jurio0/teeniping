@@ -53,15 +53,6 @@ export function Home({ onParent }: { onParent: () => void }) {
     <div className="screen" data-testid="home">
       <GearButton onOpen={onParent} />
       <h1 className="title">티니핑 반짝 정원</h1>
-      {ui.notice === 'storage-unavailable' && (
-        <p className="notice" role="status">이 기기에서는 기록을 남길 수 없어요. 놀이는 계속할 수 있어요.</p>
-      )}
-      {ui.notice === 'corrupt' && (
-        <p className="notice" role="status">저장된 기록을 읽지 못했어요. 보호자에게 알려 주세요.</p>
-      )}
-      {ui.notice === 'read-only' && (
-        <p className="notice" role="status">다른 창에서 놀고 있어요.</p>
-      )}
       <div className="home-hero">
         {first ? (
           <CharacterSprite appearance={hachu} nameKo="하츄핑" heightPx={180} />

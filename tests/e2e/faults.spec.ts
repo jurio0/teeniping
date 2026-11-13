@@ -70,7 +70,16 @@ test.describe('장애 시나리오', () => {
     );
     await page.reload();
     await page.waitForSelector('[data-testid="home"]');
-    await expect(page.getByText('저장된 기록을 읽지 못했어요')).toBeVisible();
+    await expect(page.locator('[data-testid="storage-banner"]')).toHaveAttribute('data-issue', 'corrupt');
+
+    // 아이가 놀이를 시도해도 안내와 복구 수단이 사라지지 않는다 (리뷰 #1)
+    await page.click('[data-testid="primary-action"]');
+    await page.click('[data-testid="mode-flat"]');
+    await page.click('[data-testid="primary-action"]');
+    await page.click('[data-testid="peek-friend"]');
+    await page.click('[data-testid="rest"]'); // 쉬기 → 홈
+    await page.waitForSelector('[data-testid="home"]');
+    await expect(page.locator('[data-testid="storage-banner"]')).toHaveAttribute('data-issue', 'corrupt');
 
     // 손상된 기록은 그대로 남아 있다 (자동 초기화 없음)
     const raw = await page.evaluate(

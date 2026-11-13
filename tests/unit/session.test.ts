@@ -108,6 +108,29 @@ describe('ARSessionController.start', () => {
   });
 });
 
+describe('requestSession이 거부되면(권한 거부) 호출자가 만든 자원을 정리할 수 있다', () => {
+  test('세션을 얻지 못한 시작 실패에서도 onEnd가 정확히 1번 호출된다', async () => {
+    const xr = { requestSession: vi.fn(async () => { throw new DOMException('denied', 'NotAllowedError'); }) } as unknown as XRSystemLike;
+    const onEnd = vi.fn();
+    const ctl = new ARSessionController({ xr, renderer: fakeRenderer(), overlayRoot: document.createElement('div'), onEnd });
+    await expect(ctl.start()).rejects.toThrow();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+  test('거부를 10번 반복해도 매번 정리된다 (자원이 누적되지 않는다)', async () => {
+    const xr = { requestSession: vi.fn(async () => { throw new DOMException('denied', 'NotAllowedError'); }) } as unknown as XRSystemLike;
+    const onEnd = vi.fn();
+    const ctl = new ARSessionController({ xr, renderer: fakeRenderer(), overlayRoot: document.createElement('div'), onEnd });
+    for (let i = 0; i < 10; i++) await expect(ctl.start()).rejects.toThrow();
+    expect(onEnd).toHaveBeenCalledTimes(10);
+  });
+  test('start 호출 전에 막힌 경우(이미 활성)에는 onEnd를 부르지 않는다', async () => {
+    const { ctl, onEnd } = setup();
+    await ctl.start();
+    await expect(ctl.start()).rejects.toThrow();
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+});
+
 describe('정리는 멱등적이고 한 번만 실행된다', () => {
   test('사용자 end()와 세션 end 이벤트가 겹쳐도 cleanup은 정확히 1번', async () => {
     const { s, ctl, onEnd, renderer } = setup();

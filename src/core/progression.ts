@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from './config';
+import { MAX_APPLIED_EVENTS } from './saveSchema';
 import { recordResult } from './difficulty';
 import { STICKER_IDS, allDecorationsOwned, decorationCandidates, petalsPerDecoration, redemptionCandidates, unlockedWorldIds } from './rewards';
 import type { GameContent, MiniResult, SaveV1 } from './types';
@@ -14,6 +15,7 @@ const MAX_PETALS = 99;
 
 const bump = (s: SaveV1, nowIso: string): SaveV1 => ({ ...s, revision: s.revision + 1, updatedAt: nowIso });
 const applied = (s: SaveV1, eventId: string): boolean => s.appliedEventIds.includes(eventId);
+const withEvent = (s: SaveV1, eventId: string): string[] => [...s.appliedEventIds, eventId].slice(-MAX_APPLIED_EVENTS);
 
 export function startRun(
   save: SaveV1,
@@ -91,7 +93,7 @@ export function applyCatch(
     skills,
     recentEncounters: [...save.recentEncounters, { characterId: slot.characterId, miniGameId: slot.miniGameId }].slice(-RECENT_LIMIT),
     activeRun: { ...run, completedSlots, activeSlotIndex: next },
-    appliedEventIds: [...save.appliedEventIds, eventId],
+    appliedEventIds: withEvent(save, eventId),
   };
 }
 
@@ -102,7 +104,7 @@ export function applyFinish(save: SaveV1, runId: string, nowIso: string, content
   if (!run || run.id !== runId) throw new Error(`no active run ${runId}`);
   if (run.completedSlots.length !== GAME_CONFIG.encounterCount) throw new Error('세 친구를 모두 만나기 전에는 끝낼 수 없어요');
 
-  const base = { ...bump(save, nowIso), activeRun: null, appliedEventIds: [...save.appliedEventIds, eventId] };
+  const base = { ...bump(save, nowIso), activeRun: null, appliedEventIds: withEvent(save, eventId) };
   const firstStoryClear = run.kind === 'story' && run.episodeId !== undefined && !save.completedEpisodeIds.includes(run.episodeId);
 
   if (!firstStoryClear) {
@@ -132,7 +134,7 @@ export function choosePendingReward(save: SaveV1, rewardId: string, chosenId: st
   if (!p || p.id !== rewardId) throw new Error(`no pending reward ${rewardId}`);
   if (!p.candidateIds.includes(chosenId)) throw new Error(`${chosenId} is not a candidate`);
 
-  const base = { ...bump(save, save.updatedAt), pendingReward: null, appliedEventIds: [...save.appliedEventIds, eventId] };
+  const base = { ...bump(save, save.updatedAt), pendingReward: null, appliedEventIds: withEvent(save, eventId) };
   if (p.kind === 'sticker') return base; // 스티커는 꾸미기 선택일 뿐 수집 카운트에 포함하지 않는다.
   if (p.kind === 'petal-redemption') {
     if (save.petals < petalsPerDecoration) throw new Error('꽃잎이 모자라요');

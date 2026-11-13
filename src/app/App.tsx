@@ -10,6 +10,7 @@ import { ModeSelect } from '../ui/ModeSelect';
 import { ArPlacement } from '../ui/ArPlacement';
 import { RewardChoice } from '../ui/RewardChoice';
 import { useApp, useUi } from './store';
+import { StorageBanner } from '../ui/StorageBanner';
 
 function IntroScreen() {
   const { controller, content } = useApp();
@@ -89,6 +90,7 @@ export function App() {
   return (
     <div className="app" ref={root} data-ar={ui.app.mode === 'ar'} data-phase={phase}>
       {screen}
+      <StorageBanner onParent={() => setParentOpen(true)} />
       {parentOpen && <ParentPanel onClose={() => setParentOpen(false)} />}
       {ui.caption && !['FIND', 'REQUEST', 'CAPTURE'].includes(phase) && (
         <div className="caption" role="status" data-testid="caption">{ui.caption}</div>

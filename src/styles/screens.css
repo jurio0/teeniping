@@ -180,3 +180,7 @@
 .ar-hint { background: var(--yellow); border-radius: 14px; padding: 8px 12px; }
 .btn.emphasize { outline: 4px solid var(--yellow); }
 .app[data-ar='true'] .screen, .app[data-ar='true'] .encounter { position: relative; z-index: 1; }
+
+/* 저장 문제 배너 */
+.storage-banner { position: absolute; left: calc(var(--gutter) + var(--safe-left)); right: calc(var(--gutter) + var(--safe-right)); top: calc(var(--safe-top) + 80px); z-index: 12; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; box-shadow: var(--shadow-toy); }
+.storage-banner .btn { min-height: var(--touch-min); font-size: 18px; }

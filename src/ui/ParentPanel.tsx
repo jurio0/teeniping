@@ -15,6 +15,13 @@ function Toggle({ label, on, onChange, id }: { label: string; on: boolean; onCha
   );
 }
 
+export const STORAGE_TEXT: Record<string, string> = {
+  corrupt: '저장된 기록을 읽지 못했어요. 기록은 지우지 않았어요. 백업에서 복구하거나 가져오기를 해 보세요.',
+  'read-only': '다른 창에서 놀고 있어서 이 창에서는 기록이 저장되지 않아요.',
+  unavailable: '이 기기에서는 기록을 남길 수 없어요. 놀이는 계속할 수 있지만 창을 닫으면 사라져요.',
+  'save-failed': '방금 기록을 저장하지 못했어요. 다시 저장해 보세요.',
+};
+
 const REASONS: Record<string, string> = {
   ok: 'AR 사용 가능',
   insecure: 'HTTPS(보안 연결)가 아니에요',
@@ -113,6 +120,7 @@ export function ParentPanel({ onClose }: { onClose: () => void }) {
 
         <div className="card">
           <h2 className="instruction" style={{ textAlign: 'left' }}>저장</h2>
+          {ui.storageIssue && <p className="notice" role="status" data-testid="storage-issue">{STORAGE_TEXT[ui.storageIssue]}</p>}
           <p className="sub" style={{ textAlign: 'left' }}>
             {ui.persistent ? '이 기기의 브라우저에 저장돼요.' : '지금은 이 기기에 기록을 남길 수 없어요. 창을 닫으면 사라져요.'} 사이트 데이터를 지우면 기록도 사라질 수 있어요.
           </p>
@@ -121,7 +129,7 @@ export function ParentPanel({ onClose }: { onClose: () => void }) {
             <button type="button" className="btn" data-testid="import" onClick={() => file.current?.click()}>가져오기</button>
           </div>
           <input ref={file} type="file" accept="application/json,.json" hidden data-testid="import-file" onChange={(e) => void doImport(e.target.files?.[0])} />
-          {ui.notice === 'corrupt' && (
+          {(ui.storageIssue === 'corrupt' || ui.storageIssue === 'save-failed') && (
             <button type="button" className="btn btn-soft" style={{ marginTop: 12, width: '100%' }} data-testid="restore-backup" onClick={() => void controller.restoreBackup()}>
               백업에서 복구
             </button>

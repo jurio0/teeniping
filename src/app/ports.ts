@@ -13,7 +13,8 @@ export interface ARRuntime {
   preload(): Promise<void>;
   /** 사용자 제스처 안에서 호출. 실패하면 throw */
   start(overlayRoot: HTMLElement): Promise<ScenePort>;
-  confirmPlacement(): void;
+  /** 안정 후보가 있어 무대를 놓았으면 true */
+  confirmPlacement(): boolean;
   restartPlacement(): void;
   end(): Promise<void>;
   subscribe(cb: (e: ARRuntimeEvent) => void): () => void;

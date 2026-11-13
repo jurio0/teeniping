@@ -14,6 +14,8 @@ const MINI_GAMES: MiniGameId[] = ['gift', 'bubbles', 'memory', 'bloom', 'echo'];
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_STRING = 200;
 const MAX_LIST = 2000;
+/** 오래된 이벤트 id는 잘라낸다. 잘라도 중복 방지에는 문제가 없다(해당 run은 이미 끝났다) */
+export const MAX_APPLIED_EVENTS = 1000;
 
 export function createDefaultSave(nowIso: string, content: GameContent): SaveV1 {
   return {
@@ -85,7 +87,7 @@ export function validateSave(raw: unknown, content: GameContent): SaveV1 {
 
   const friends = rec(s.friends, 'friends');
   for (const [cid, f] of Object.entries(friends)) {
-    if (!characterIds.has(cid)) fail(`friends.${cid}: unknown character`);
+    if (!characterIds.has(cid) || !Object.hasOwn(friends, cid)) fail(`friends.${cid}: unknown character`);
     const fr = rec(f, `friends.${cid}`);
     str(fr.firstCaughtAt, `friends.${cid}.firstCaughtAt`);
     int(fr.friendshipPoints, `friends.${cid}.friendshipPoints`, 1, 6);
@@ -111,7 +113,7 @@ export function validateSave(raw: unknown, content: GameContent): SaveV1 {
   if (fSlots.length !== 3) fail('garden.friendSlots: length 3 expected');
   const placed = fSlots.filter((f) => f !== null) as string[];
   if (new Set(placed).size !== placed.length) fail('garden.friendSlots: duplicate friend');
-  for (const f of placed) if (!(id(f, 'garden.friendSlots[]') in friends)) fail(`garden.friendSlots: ${f} is not a friend`);
+  for (const f of placed) if (!Object.hasOwn(friends, id(f, 'garden.friendSlots[]'))) fail(`garden.friendSlots: ${f} is not a friend`);
 
   const skills = rec(s.skills, 'skills');
   for (const gm of MINI_GAMES) {
@@ -146,7 +148,10 @@ export function validateSave(raw: unknown, content: GameContent): SaveV1 {
     }
     const done = arr(r.completedSlots, 'activeRun.completedSlots').map((n) => int(n, 'completedSlots[]', 0, 2));
     if (new Set(done).size !== done.length) fail('activeRun.completedSlots: duplicate');
-    int(r.activeSlotIndex, 'activeRun.activeSlotIndex', 0, 3);
+    const active = int(r.activeSlotIndex, 'activeRun.activeSlotIndex', 0, 3);
+    let firstOpen = 0;
+    while (done.includes(firstOpen)) firstOpen++;
+    if (active !== firstOpen) fail('activeRun.activeSlotIndex: must be the first unfinished slot');
     oneOf(r.modePreference, 'activeRun.modePreference', ['ar', 'flat'] as const);
   }
 

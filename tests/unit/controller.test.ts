@@ -21,7 +21,7 @@ function makeAR(opts: { support?: ARSupport; startRejects?: boolean } = {}): ARR
       if (opts.startRejects) throw new Error('denied');
       return new FlatScene();
     },
-    confirmPlacement: vi.fn(),
+    confirmPlacement: vi.fn(() => true),
     restartPlacement: vi.fn(),
     end: async () => void (ar.ended += 1),
     subscribe: (cb: (e: ARRuntimeEvent) => void) => {
@@ -223,13 +223,13 @@ describe('저장 실패', () => {
     await c.flush();
     expect(c.getState().app.phase).toBe('PAUSED');
     expect(c.getState().app.pauseReason).toBe('save-failed');
-    expect(c.getState().notice).toBe('save-failed');
+    expect(c.getState().storageIssue).toBe('save-failed');
     // 메모리 상태는 유지되어 있고 저장소에는 아직 반영되지 않았다
     expect((await repo.load()).kind === 'ok' && (await repo.load())).toBeTruthy();
     await c.retrySave();
     expect(c.getState().app.phase).toBe('FRIEND_CARD');
     // 저장 실패 안내는 사라지고, 메모리 저장소이므로 '저장 불가' 상시 안내만 남는다
-    expect(c.getState().notice).toBe('storage-unavailable');
+    expect(c.getState().storageIssue).toBe('unavailable');
     expect(c.getState().save.friends.hachuping).toBeDefined();
     const persisted = await repo.load();
     expect(persisted.kind === 'ok' && persisted.save.friends.hachuping).toBeTruthy();
@@ -255,7 +255,7 @@ describe('저장 실패', () => {
     solveStep(c);
     await c.flush();
     expect(c.getState().app.phase).toBe('PAUSED');
-    expect(c.getState().notice).toBe('save-failed');
+    expect(c.getState().storageIssue).toBe('save-failed');
   });
 });
 
@@ -432,7 +432,7 @@ describe('저장소 상태 알림', () => {
     const repo = new MemoryRepository(content);
     expect(repo.persistent).toBe(false);
     const c = await newController(repo);
-    expect(c.getState().notice).toBe('storage-unavailable');
+    expect(c.getState().storageIssue).toBe('unavailable');
   });
 
   test('손상된 저장은 자동 초기화하지 않고 notice=corrupt, 복구를 선택할 수 있다', async () => {
@@ -454,7 +454,7 @@ describe('저장소 상태 알림', () => {
     void repo;
     const c = new GameController(deps(fake));
     await c.boot();
-    expect(c.getState().notice).toBe('corrupt');
+    expect(c.getState().storageIssue).toBe('corrupt');
     expect(c.getState().app.phase).toBe('HOME');
     expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
   });
@@ -464,7 +464,7 @@ describe('single-writer (다른 창이 이미 놀고 있을 때)', () => {
   test('작성자가 아니면 읽기 전용 안내가 뜨고 저장하지 않는다', async () => {
     const repo = new MemoryRepository(content);
     const c = await newController(repo, { claimWriter: async () => false });
-    expect(c.getState().notice).toBe('read-only');
+    expect(c.getState().storageIssue).toBe('read-only');
     await c.confirmAdventure();
     expect(c.getState().app.phase).toBe('ADVENTURE_SELECT'); // 저장(startRun)이 거부되어 진행하지 않는다
     expect((await repo.load()).kind).toBe('empty');

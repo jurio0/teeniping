@@ -40,6 +40,7 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
   let cameraPos: V3 = [0, 1.2, 0];
   let overlayCleanup: (() => void) | null = null;
   let ending = false;
+  let started = false;
 
   function onFrame(timeMs: number, frame: XRFrame | undefined): void {
     if (!frame || !scene || !localSpace || !renderer) return;
@@ -142,26 +143,27 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
           flow = null;
           monitor = null;
           lastFrameMs = 0;
-          if (!ending) emit({ type: 'ended' }); // 사용자 종료가 아니면(OS 종료 등) 알린다
+          if (!ending && started) emit({ type: 'ended' }); // 시작된 뒤 사용자 종료가 아닌 종료(OS 등)만 알린다
+          started = false;
         },
       });
 
-      try {
-        const res = await controller.start();
-        hitSource = res.hitSource;
-        localSpace = res.localSpace;
-        flow.begin(performance.now());
-        renderer.setAnimationLoop(onFrame as XRFrameRequestCallback);
-        return scene;
-      } catch (e) {
-        throw e;
-      }
+      // 실패하면(권한 거부 포함) ARSessionController가 onEnd로 canvas·렌더러·리스너를 정리한다.
+      const res = await controller.start();
+      hitSource = res.hitSource;
+      localSpace = res.localSpace;
+      flow.begin(performance.now());
+      renderer.setAnimationLoop(onFrame as XRFrameRequestCallback);
+      started = true;
+      return scene;
     },
 
-    confirmPlacement(): void {
-      if (!flow || !scene) return;
+    confirmPlacement(): boolean {
+      if (!flow || !scene) return false;
       const placed = flow.confirm(cameraPos);
-      if (placed) scene.place(placed.pos, placed.yaw);
+      if (!placed) return false;
+      scene.place(placed.pos, placed.yaw);
+      return true;
     },
 
     restartPlacement(): void {

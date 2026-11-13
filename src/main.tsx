@@ -34,6 +34,7 @@ async function start(): Promise<void> {
   });
   await controller.boot();
   exposeDebug(controller);
+  document.addEventListener('visibilitychange', () => controller.setDocumentHidden(document.hidden));
   createFrameLoop({ tick: (dt) => controller.tick(dt), onError: (e) => console.error(e) }).start();
 
   createRoot(rootEl).render(

@@ -52,6 +52,13 @@
 - AR 에서 이미지 로딩이 실패하면 캐릭터를 카드로 대체하지 않고 장면에서 생략합니다. 2D 에서는 이름 있는 마법 카드로 대체됩니다.
 - `XRScene.anchorOf()` 는 `renderer.xr.getCamera()` 의 행렬로 투영합니다(설계서 9.5 의 "이전 frame 에 갱신한 카메라 행렬"). 아직 UI 가 호출하지 않으므로 한 프레임 지연 여부는 연결 후에 확인해야 합니다.
 
+## 코드 리뷰에서 나온, 실기기에서 반드시 확인할 가설
+
+- **AR 세션 중 `window.requestAnimationFrame` 이 계속 호출되는가?** 지금은 hold 진행·힌트·시범·30초 정지가 모두 window rAF 로 구동되는 `controller.tick` 에 의존합니다.
+  Chrome 이 immersive 세션 중 window rAF 를 멈추거나 줄이면 하트 캐치(꾹 누르기)가 끝나지 않을 수 있습니다. 코드 리뷰에서 제기되었지만 이 환경에서는 확인할 수 없었고, 확인 전에는 안전하다고 주장하지 않습니다.
+  멈춘다면 `XRSession.requestAnimationFrame`(= `ARRuntime.onFrame`)에서도 `controller.tick` 을 호출하도록 바꿔야 합니다.
+- `renderer.render()` 에 `renderer.xr.getCamera()`(ArrayCamera)를 카메라로 넘기는 현재 방식이 정상인지.
+
 ## 알려진 제한
 
 - **설계서 9.5 "월드 물체의 투영 위치에 연결된 DOM" 미구현.** `ScenePort.anchorOf()`(`XRScene` 이 투영 bounds 를 계산)는 만들었지만 UI 가 아직 호출하지 않습니다.

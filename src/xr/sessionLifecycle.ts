@@ -56,6 +56,8 @@ export class ARSessionController {
     if (this.starting) throw new Error('already starting');
     if (this.session) throw new Error('session already active');
     this.starting = true;
+    // 이 시점부터 호출자가 만든 자원(canvas, 렌더러, 리스너)이 있다. 어느 실패 경로든 cleanup이 onEnd를 1번 부른다.
+    this.cleaned = false;
     const { xr, renderer, overlayRoot } = this.deps;
 
     // requestSession이 resolve되기 전에는 비동기 작업을 끼워 넣지 않는다.
@@ -68,7 +70,6 @@ export class ARSessionController {
     try {
       session = await pending;
       this.session = session;
-      this.cleaned = false;
       session.addEventListener('end', this.onSessionEnd);
       if (!session.domOverlayState) throw new Error('overlay-unavailable');
 

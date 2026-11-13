@@ -207,7 +207,7 @@ function EchoPanel({ view, epoch }: { view: EchoView; epoch: number }) {
 function BubblesPanel({ view, epoch }: { view: BubblesView; epoch: number }) {
   const { controller } = useApp();
   return (
-    <div className="bubbles-field" data-testid="bubbles">
+    <div className="bubbles-field" data-testid="bubbles" onPointerUp={(e) => e.target === e.currentTarget && controller.missTap(epoch)}>
       {view.bubbles.map((b) => (
         <BubbleButton key={b.id} bubble={b} scale={view.hitScale} epoch={epoch} onDown={() => controller.act({ type: 'down', targetId: b.id }, epoch)} onTap={() => controller.act({ type: 'tap', targetId: b.id }, epoch)} />
       ))}
@@ -235,6 +235,7 @@ function BubbleButton({ bubble, scale, onDown, onTap }: { bubble: BubblesView['b
         if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) <= 18) onTap();
       }}
       onPointerCancel={() => (start.current = null)}
+      onPointerLeave={() => (start.current = null)}
     >
       <HeartIcon />
     </button>
