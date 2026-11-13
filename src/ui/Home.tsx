@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { guardianConfirm } from '../app/store';
+import { ArRequired } from './ArRequired';
 import { CharacterSprite } from '../render/CharacterSprite';
 import { useApp, useUi } from '../app/store';
 import { GearIcon } from './icons';
@@ -42,12 +44,51 @@ export function GearButton({ onOpen }: { onOpen: () => void }) {
 }
 
 export function Home({ onParent }: { onParent: () => void }) {
-  const { controller, content } = useApp();
+  const { controller, content, getOverlayRoot } = useApp();
   const ui = useUi();
   const first = Object.keys(ui.save.friends).length === 0 && !ui.canResume;
   const hachu = content.appearances.find((a) => a.id === 'hachuping-s1') ?? null;
-
   const placed = ui.save.garden.friendSlots.filter((f): f is string => !!f);
+  const [step, setStep] = useState<'home' | 'guardian' | 'unavailable'>('home');
+
+  /** AR을 쓸 수 없으면 안내로, 되면 (최초 1회) 보호자 확인을 거쳐 AR 세션을 연다. 세션은 사용자 클릭 안에서 요청한다. */
+  function start(): void {
+    if (!ui.arSupport.supported) return setStep('unavailable');
+    if (!guardianConfirm.get()) return setStep('guardian');
+    void begin();
+  }
+  async function begin(): Promise<void> {
+    await controller.startHuntRound(getOverlayRoot());
+    if (controller.getState().huntStartFailed) setStep('unavailable');
+  }
+
+  if (step === 'unavailable' || ui.huntStartFailed) {
+    return <ArRequired retry={ui.arSupport.supported} onRetry={() => void begin()} />;
+  }
+  if (step === 'guardian') {
+    return (
+      <div className="screen" data-testid="guardian-confirm">
+        <h1 className="title">보호자가 확인해 주세요</h1>
+        <p className="instruction">주변이 비어 있는 자리에서 놀아요. 아이와 함께 방 안을 걸어 다녀요.</p>
+        <div className="spacer" />
+        <button
+          type="button"
+          className="btn btn-primary"
+          data-testid="guardian-ok"
+          onClick={() => {
+            guardianConfirm.set();
+            setStep('home');
+            void begin();
+          }}
+        >
+          주변이 비어 있는 자리를 골랐어요
+        </button>
+        <button type="button" className="btn" data-testid="guardian-back" onClick={() => setStep('home')}>
+          뒤로
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="screen" data-testid="home">
@@ -68,13 +109,8 @@ export function Home({ onParent }: { onParent: () => void }) {
         )}
       </div>
       <div className="stack" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <button
-          type="button"
-          className="btn btn-primary"
-          data-testid="primary-action"
-          onClick={() => void (first ? controller.confirmAdventure() : ui.canResume ? controller.confirmAdventure() : controller.openAdventures())}
-        >
-          {first ? '같이 놀자' : ui.canResume ? '이어서 놀기' : '모험 가자'}
+        <button type="button" className="btn btn-primary" data-testid="primary-action" onClick={start}>
+          {ui.canResume ? '이어서 놀기' : '숨바꼭질 하자'}
         </button>
         {!first && (
           <button type="button" className="btn" data-testid="open-garden" onClick={() => controller.openGarden()}>
