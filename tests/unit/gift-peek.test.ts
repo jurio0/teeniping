@@ -224,6 +224,12 @@ describe('peek', () => {
     expect(p.done).toBe(true);
   });
 
+  test('친구가 숨은 소품(hiddenId)은 처음부터 정답 소품이다', () => {
+    const p = peek();
+    expect(p.view().hiddenId).toBe(correctId(p));
+    expect(peek(0, true).view().hiddenId).toBeNull();
+  });
+
   test('첫 친구(revealed)는 친구를 누르면 바로 done', () => {
     const p = peek(0, true);
     expect(p.view().revealed).toBe(true);

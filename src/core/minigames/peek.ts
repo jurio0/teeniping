@@ -4,6 +4,8 @@ import type { MiniAction, MiniResult, MiniSession } from './types';
 
 export interface PeekView {
   props: { id: string }[];
+  /** 친구가 숨어 있는 소품. 이미 드러난 친구(첫 친구)는 null */
+  hiddenId: string | null;
   friendExposure: number;
   sparkleId: string | null;
   shakeId: string | null;
@@ -33,6 +35,7 @@ export function createPeek(p: { seed: number; propCount: number; revealed: boole
       const stage = tracker.stage;
       return {
         props: props.map((x) => ({ ...x })),
+        hiddenId: p.revealed ? null : correctId,
         friendExposure: revealed ? 1 : stage >= 2 ? HALF_EXPOSURE : EAR_EXPOSURE,
         sparkleId: !revealed && stage >= 1 ? correctId : null,
         shakeId: !revealed && stage >= 2 ? correctId : null,

@@ -36,7 +36,9 @@ export type AppEvent =
   | { type: 'RESUME'; needsPlacement: boolean }
   | { type: 'GO_HOME' }
   | { type: 'QUIT' }
-  | { type: 'OPEN_GARDEN' };
+  | { type: 'OPEN_GARDEN' }
+  /** 부팅 직후 받지 않은 선물이 남아 있을 때 선물 선택으로 이어간다 */
+  | { type: 'OPEN_REWARD' };
 
 export const initialAppState: AppState = { phase: 'BOOT', mode: null, returnState: null, pauseReason: null, resumeIsMidRun: false };
 
@@ -63,7 +65,9 @@ export function reduce(s: AppState, e: AppEvent): AppState {
       case 'START_2D': {
         // AR → 2D 전환: 같은 논리 단계를 유지한 채 무대 좌표만 새로 구성한다.
         const back = s.returnState;
-        return back ? { ...back, mode: 'flat', pauseReason: null, returnState: null } : s;
+        if (!back) return s;
+        const target: Phase = back.phase === 'AR_PLACEMENT' ? (back.resumeIsMidRun ? 'FIND' : 'INTRO') : back.phase;
+        return { ...back, phase: target, mode: 'flat', pauseReason: null, returnState: null };
       }
       default:
         return s;
@@ -88,8 +92,11 @@ export function reduce(s: AppState, e: AppEvent): AppState {
     case 'AR_FAILED':
       return s.phase === 'AR_REQUEST' ? to(s, 'MODE_SELECT', { mode: null }) : s;
     case 'START_2D':
-      if (s.phase !== 'MODE_SELECT') return s;
+      // 모드 선택에서 시작하거나, AR 배치를 기다리다 2D로 전환할 때
+      if (s.phase !== 'MODE_SELECT' && s.phase !== 'AR_PLACEMENT' && s.phase !== 'AR_REQUEST') return s;
       return to(s, s.resumeIsMidRun ? 'FIND' : 'INTRO', { mode: 'flat' });
+    case 'OPEN_REWARD':
+      return s.phase === 'HOME' || s.phase === 'GARDEN' ? to(s, 'REWARD_CHOICE') : s;
     case 'PLACED':
       if (s.phase !== 'AR_PLACEMENT') return s;
       return to(s, e.restoreTo ?? (s.resumeIsMidRun ? 'FIND' : 'INTRO'));

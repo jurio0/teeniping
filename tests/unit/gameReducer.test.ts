@@ -146,3 +146,20 @@ describe('종료와 가드', () => {
     expect(reduce(at('REQUEST', { mode: 'ar' }), { type: 'QUIT' }).phase).toBe('HOME');
   });
 });
+
+describe('Task 17 보강: 선물 복구와 배치 중 2D 전환', () => {
+  test('부팅 직후 받지 않은 선물이 있으면 HOME에서 REWARD_CHOICE로 이어진다', () => {
+    expect(reduce(at('HOME'), { type: 'OPEN_REWARD' }).phase).toBe('REWARD_CHOICE');
+    expect(reduce(at('GARDEN'), { type: 'OPEN_REWARD' }).phase).toBe('REWARD_CHOICE');
+    const s = at('FIND');
+    expect(reduce(s, { type: 'OPEN_REWARD' })).toBe(s);
+  });
+  test('AR_PLACEMENT에서 바로 2D로 전환하면 처음이면 INTRO, 재개면 FIND', () => {
+    expect(reduce(at('AR_PLACEMENT', { mode: 'ar' }), { type: 'START_2D' })).toMatchObject({ phase: 'INTRO', mode: 'flat' });
+    expect(reduce(at('AR_PLACEMENT', { mode: 'ar', resumeIsMidRun: true }), { type: 'START_2D' })).toMatchObject({ phase: 'FIND', mode: 'flat' });
+  });
+  test('배치를 기다리다 PAUSED된 뒤 2D로 전환해도 같은 규칙', () => {
+    const paused = reduce(at('AR_PLACEMENT', { mode: 'ar' }), { type: 'PAUSE', reason: 'tracking' });
+    expect(reduce(paused, { type: 'START_2D' })).toMatchObject({ phase: 'INTRO', mode: 'flat', returnState: null, pauseReason: null });
+  });
+});
