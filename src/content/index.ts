@@ -1,0 +1,19 @@
+import type { GameContent, MiniGameId } from '../core/types';
+import { buildCharacters } from './roster';
+import { DECORATIONS } from './decorations';
+import { EPISODES, VARIANTS } from './episodes';
+import { WORLDS } from './worlds';
+
+export { ROSTER_SOURCES, deriveAllowedMiniGames } from './roster';
+export { DECORATIONS, EPISODES, VARIANTS, WORLDS };
+
+function storyGamesOf(characterId: string): MiniGameId[] {
+  return EPISODES.flatMap((e) => e.encounterSlots).filter((s) => s.characterId === characterId).map((s) => s.miniGameId);
+}
+
+export const CHARACTERS = buildCharacters(storyGamesOf);
+
+/** 번들에 들어가는 정적 콘텐츠. appearances는 빌드 산출물(game-content.json)에서 채워진다. */
+export function getContent(appearances: GameContent['appearances'] = [], contentVersion = 'dev'): GameContent {
+  return { contentVersion, characters: CHARACTERS, worlds: WORLDS, episodes: EPISODES, decorations: DECORATIONS, appearances };
+}
