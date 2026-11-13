@@ -6,9 +6,9 @@ import { planEncounter } from '../core/encounterPlanner';
 import * as gardenOps from '../core/garden';
 import { reduce, initialAppState, type AppEvent, type AppState, type PauseReason } from '../core/gameReducer';
 import { InactivityTracker } from '../core/hints';
-import { createCapture, createMiniGame, createPeek, type MiniAction, type MiniSession } from '../core/minigames';
+import { createCapture, createMiniGame, type MiniAction, type MiniSession } from '../core/minigames';
 import type { CaptureView } from '../core/minigames/capture';
-import { applyCatch, applyFinish, beginPetalRedemption, cancelPendingReward, choosePendingReward, nextStoryEpisodeId, recoverOnBoot, setHuntLevel, startHunt, startRun } from '../core/progression';
+import { applyCatch, applyFinish, beginPetalRedemption, cancelPendingReward, choosePendingReward, recoverOnBoot, setHuntLevel, startHunt } from '../core/progression';
 import { HUNT_COUNT } from '../core/hunt/config';
 import { createHunt, finishEncounter, help as huntHelp, hide as huntHide, startSeeking, tapFriend, tick as huntTick, undoHide, type HuntSession } from '../core/hunt/hunt';
 import { pickFriendsForRound } from '../core/hunt/hiding';
@@ -17,9 +17,8 @@ import { MSG, arrowForSession, emptyUi, nearestUnfound, sessionForRun, slotsForR
 import { pickWorldFriend } from '../xr/worldPick';
 import type { ScreenRect } from '../render/ScenePort';
 import { createDefaultSave } from '../core/saveSchema';
-import type { EncounterPlan, GameContent, GameMode, MiniResult, SaveV1 } from '../core/types';
+import type { EncounterPlan, GameContent, MiniResult, SaveV1 } from '../core/types';
 import type { ScenePort, StageModel } from '../render/ScenePort';
-import { buildStage } from '../render/StageBuilder';
 import { SaveFailedError, claimWriter, type SaveRepository } from '../storage/SaveRepository';
 import type { ARRuntime, ARRuntimeEvent, ARSupport } from './ports';
 
@@ -63,8 +62,6 @@ export interface UiState {
   /** 저장소가 새로고침 뒤에도 남는가 (메모리 대체면 false) */
   persistent: boolean;
   activeSlotIndex: number;
-  /** 이어서 놀 모험의 id (모험 선택 카드용) */
-  episodeId: string | null;
   scene: ScenePort | null;
   /** 숨바꼭질 화면이 읽는 상태. 사냥 중이 아니면 null */
   hunt: HuntUiView | null;
@@ -79,7 +76,6 @@ export class GameController {
   private save!: SaveV1;
   private plan: EncounterPlan | null = null;
   private mini: MiniSession<unknown> | null = null;
-  private peek: MiniSession<unknown> | null = null;
   private capture: MiniSession<CaptureView> | null = null;
   private pendingCatchResult: MiniResult | null = null;
   private stageModel: StageModel | null = null;
@@ -141,10 +137,10 @@ export class GameController {
       newFriend: this.newFriend,
       lastCaughtId: this.lastCaughtId,
       arSupport: this.arSupport,
-      canResume: !!run && run.completedSlots.length < GAME_CONFIG.encounterCount,
+      // 이어서 놀 수 있는 것은 숨바꼭질 판뿐이다. 예전 '이야기 모험' 진행은 이어하지 않는다(숨바꼭질을 시작하면 정리된다).
+      canResume: !!run && run.kind === 'hunt' && run.completedSlots.length < run.slots.length,
       persistent: this.d.repo.persistent,
       activeSlotIndex: run?.activeSlotIndex ?? 0,
-      episodeId: run?.episodeId ?? (this.save ? nextStoryEpisodeId(this.save, this.d.content) : null),
       scene: this.scene,
       hunt: this.huntUi(),
       huntStartFailed: this.huntStartFailed,
@@ -296,10 +292,7 @@ export class GameController {
     if (this.app.phase === 'PAUSED' && this.app.pauseReason === 'save-failed') {
       this.dispatch({ type: 'RESUME', needsPlacement: false });
       // 실패했던 저장이 바로 그 캐치였을 때만 이어간다 (이야기: 친구 카드 / 숨바꼭질: 월드 효과와 찾기 복귀).
-      if (wasCatch && this.save.friends[this.lastCaughtId ?? ''] !== undefined) {
-        if (this.phase() === 'HUNT_ENCOUNTER') this.completeHuntCatch();
-        else this.completeCatchUi();
-      }
+      if (wasCatch && this.phase() === 'HUNT_ENCOUNTER' && this.save.friends[this.lastCaughtId ?? ''] !== undefined) this.completeHuntCatch();
     }
   }
 
@@ -328,151 +321,14 @@ export class GameController {
     return new Date(this.d.now()).toISOString();
   }
 
-  // ───────── 홈 → 모험 → 모드 ─────────
-  openAdventures(): void {
-    this.recoverUnfinishedRun();
-    this.dispatch({ type: 'OPEN_ADVENTURES' });
-    this.emit();
-  }
-
-  /** episodeId를 생략하면 이어서 하거나(없으면) 다음 이야기를 확정한다. 첫 실행은 선택 화면 없이 w1-e1이다. */
-  async confirmAdventure(episodeId?: string): Promise<void> {
-    try {
-      if (this.app.phase === 'HOME' || this.app.phase === 'GARDEN') this.dispatch({ type: 'OPEN_ADVENTURES' });
-      this.recoverUnfinishedRun();
-      if (this.save.pendingReward) {
-        // 받지 않은 선물이 있으면 새 모험보다 먼저 고르게 한다.
-        this.dispatch({ type: 'OPEN_REWARD' });
-        this.emit();
-        return;
-      }
-      const run = this.save.activeRun;
-      const resume = !!run && run.completedSlots.length < GAME_CONFIG.encounterCount;
-      if (!resume) {
-        const id = episodeId ?? nextStoryEpisodeId(this.save, this.d.content);
-        if (!id) {
-          this.emit();
-          return;
-        }
-        const replay = this.save.completedEpisodeIds.includes(id);
-        const req = { kind: (replay ? 'replay' : 'story') as 'story' | 'replay', episodeId: id, seed: this.d.newSeed(), runId: this.d.newId(), nowIso: this.iso() };
-        if (!(await this.update((cur) => startRun(cur, req, this.d.content)))) return;
-      }
-      this.dispatch({ type: 'CONFIRM_ADVENTURE', resumeMidRun: resume });
-    } catch {
-      /* 시작할 수 없는 상태(이미 진행 중 등)는 조용히 현재 화면에 머문다. 던지면 아이 화면에 아무 반응이 없다 */
-    }
-    this.emit();
-  }
-
-  async chooseMode(mode: GameMode, overlayRoot?: HTMLElement): Promise<void> {
-    if (this.app.phase !== 'MODE_SELECT') return;
-    if (mode === 'flat') {
-      this.dispatch({ type: 'START_2D' });
-      this.enterEncounterIfResuming();
-      this.emit();
-      return;
-    }
-    const ar = this.d.ar;
-    if (!ar || !this.arSupport.supported || !overlayRoot) return;
-    this.dispatch({ type: 'START_AR' });
-    this.emit();
-    try {
-      this.scene = await ar.start(overlayRoot);
-      this.unsubAR = ar.subscribe((e) => this.onARStatus(e));
-      this.dispatch({ type: 'AR_READY' });
-    } catch {
-      this.dispatch({ type: 'AR_FAILED' });
-    }
-    this.emit();
-  }
-
-  /** 발견(FIND) 단계 화면을 그리기 위한 현재 숨바꼭질 상태 */
-  peekView(): unknown {
-    return this.peek?.view() ?? null;
-  }
-
+  /** 사냥이 AR을 시작하기 전에 필요한 모듈을 미리 읽어 둔다 (사용자 제스처 직후 바로 세션을 요청하려면 필요) */
   preloadAR(): Promise<void> {
     return this.d.ar ? this.d.ar.preload().catch(() => {}) : Promise.resolve();
-  }
-
-  confirmPlacement(): void {
-    if (this.app.phase !== 'AR_PLACEMENT') return;
-    if (!this.d.ar?.confirmPlacement()) return; // 안정 후보가 없으면 무대 없이 시작하지 않는다
-    this.dispatch({ type: 'PLACED', restoreTo: this.placementRestore() });
-    this.enterEncounterIfResuming();
-    this.emit();
-  }
-
-  /** 재배치(다시 놓기)로 들어왔다면 놀던 단계로 돌아간다 */
-  private placementRestore(): AppState['phase'] | null {
-    const back = this.pausedFrom;
-    this.pausedFrom = null;
-    return back && ['FIND', 'REQUEST', 'CAPTURE', 'FRIEND_CARD'].includes(back) ? back : null;
-  }
-  private pausedFrom: AppState['phase'] | null = null;
-
-  private enterEncounterIfResuming(): void {
-    if (this.phase() === 'FIND') this.beginEncounter();
   }
 
   /** dispatch 뒤의 현재 단계 (TS의 제어 흐름 좁히기를 피한다) */
   private phase(): AppState['phase'] {
     return this.app.phase;
-  }
-
-  startTap(): void {
-    if (this.app.phase !== 'INTRO') return;
-    this.dispatch({ type: 'START_TAP' });
-    this.beginEncounter();
-    this.emit();
-  }
-
-  // ───────── 한 만남 ─────────
-  private beginEncounter(): void {
-    const run = this.save.activeRun;
-    if (!run) return;
-    const slot = run.slots[run.activeSlotIndex]!;
-    const world = this.d.content.worlds.find((w) => w.id === run.worldId)!;
-    this.plan = planEncounter({ slot, slotIndex: run.activeSlotIndex, save: this.save, run, worldCap: world.levelCap });
-    this.peek = createPeek({ seed: this.plan.seed, propCount: this.plan.peekPropCount, revealed: this.plan.peekRevealed });
-    this.mini = null;
-    this.capture = null;
-    this.pendingCatchResult = null;
-    this.newFriend = false;
-    this.inactivity.reset();
-    this.inactivity.setCounting(true);
-    this.refreshStage('find');
-    void this.d.audio.playCue('peek');
-  }
-
-  private refreshStage(phase: 'find' | 'request' | 'capture' | 'card'): void {
-    const run = this.save.activeRun;
-    const slot = run?.slots[run.activeSlotIndex];
-    if (!run || !slot) return;
-    const { content } = this.d;
-    const ch = content.characters.find((c) => c.id === slot.characterId)!;
-    const appearance = content.appearances.find((a) => a.id === (this.save.friends[ch.id]?.activeAppearanceId ?? ch.primaryAppearanceId)) ?? null;
-    const built = buildStage(
-      { episodeId: run.episodeId ?? 'w1-e1', variantId: slot.variantId, phase, completedEpisodeIds: this.save.completedEpisodeIds },
-      content,
-    );
-    const peekView = this.peek?.view() as { hiddenId: string | null; friendExposure: number; revealed: boolean } | undefined;
-    const hidden = phase === 'find' && !!peekView && !peekView.revealed;
-    this.stageModel = {
-      worldId: run.worldId,
-      character: {
-        appearance,
-        nameKo: ch.nameKo,
-        pose: phase === 'card' ? 'happy' : hidden ? 'peek' : 'idle',
-        nx: 0.5,
-        exposure: peekView?.friendExposure ?? 1,
-        hiddenBehind: hidden ? peekView!.hiddenId : null,
-      },
-      props: built.props,
-      changes: built.changes,
-    };
-    this.scene?.setStage(this.stageModel);
   }
 
   /** 입력. epoch가 현재와 다르면(낡은 입력) 무시한다. */
@@ -520,12 +376,6 @@ export class GameController {
 
   private currentSession(): MiniSession<unknown> | null {
     switch (this.app.phase) {
-      case 'FIND':
-        return this.peek;
-      case 'REQUEST':
-        return this.mini;
-      case 'CAPTURE':
-        return this.capture as MiniSession<unknown> | null;
       case 'HUNT_ENCOUNTER':
         return this.huntEncounterStage === 'capture' ? (this.capture as MiniSession<unknown> | null) : this.mini;
       default:
@@ -552,27 +402,6 @@ export class GameController {
     if (phase === 'HUNT_ENCOUNTER') {
       if (this.huntEncounterStage === 'request' && this.mini?.done) this.afterHuntRequest();
       else if (this.huntEncounterStage === 'capture' && this.capture?.done) void this.finishCatch();
-      return;
-    }
-    if (phase === 'FIND' && this.peek?.done) {
-      this.dispatch({ type: 'FOUND' });
-      const plan = this.plan!;
-      this.mini = createMiniGame(plan);
-      this.inactivity.reset();
-      this.refreshStage('request');
-      void this.d.audio.playCue(plan.miniGameId);
-    } else if (phase === 'REQUEST' && this.mini?.done) {
-      this.pendingCatchResult = this.mini.result();
-      this.dispatch({ type: 'REQUEST_DONE' });
-      this.capture = createCapture({ holdMs: this.plan!.captureHoldMs });
-      const r = this.save.activeRun!;
-      this.captureSlot = { runId: r.id, slotIndex: r.activeSlotIndex };
-      this.inactivity.setCounting(true);
-      this.refreshStage('capture');
-      this.d.audio.sfx('chime');
-      void this.d.audio.playCue('capture');
-    } else if (phase === 'CAPTURE' && this.capture?.done) {
-      void this.finishCatch();
     }
   }
 
@@ -602,8 +431,7 @@ export class GameController {
         this.catchPending = false;
         this.captureSlot = null;
         if (this.app.phase === 'HUNT_ENCOUNTER') this.completeHuntCatch();
-        else if (this.app.phase === 'CAPTURE') this.completeCatchUi();
-        else this.catchUiOwed = true; // 일시정지 중이면 재개할 때 친구 카드(사냥은 월드 효과)를 보여 준다
+        else this.catchUiOwed = true; // 일시정지 중이면 재개할 때 월드 효과를 내고 찾기로 돌아간다
       }
     } finally {
       this.catching = false;
@@ -614,16 +442,6 @@ export class GameController {
   private catchUiOwed = false;
   private captureSlot: { runId: string; slotIndex: number } | null = null;
 
-  private completeCatchUi(): void {
-    this.catchUiOwed = false;
-    this.dispatch({ type: 'CAUGHT' });
-    this.refreshStage('card');
-    this.checkBreak();
-    void this.d.audio.playCue(this.newFriend ? 'new-friend' : 'again');
-    this.pendingCatchResult = null;
-    this.emit();
-  }
-
   private checkBreak(): void {
     const limitMs = this.save.settings.breakMinutes * 60_000;
     if (!this.restNoticeShown && this.activeMs >= limitMs) {
@@ -631,28 +449,6 @@ export class GameController {
       this.notice = 'rest';
       void this.d.audio.playCue('rest');
     }
-  }
-
-  async nextFriend(): Promise<void> {
-    if (this.app.phase !== 'FRIEND_CARD') return;
-    const run = this.save.activeRun;
-    const remaining = run ? GAME_CONFIG.encounterCount - run.completedSlots.length : 0;
-    this.notice = this.notice === 'rest' ? null : this.notice;
-    this.dispatch({ type: 'NEXT_FRIEND', remaining });
-    if (this.phase() === 'FIND') this.beginEncounter();
-    this.emit();
-  }
-
-  async finishAdventure(): Promise<void> {
-    const run = this.save.activeRun;
-    if (!run) return;
-    const at = this.iso();
-    // 마지막 장면(모험 마감)을 보여 준 뒤 finish를 저장하고, XR을 종료한 다음 보상 화면으로 간다.
-    if (!(await this.update((cur) => applyFinish(cur, run.id, at, this.d.content)))) return;
-    await this.endAR();
-    this.dispatch({ type: 'FINISH_SHOWN', hasPendingReward: !!this.save.pendingReward });
-    this.resetEncounter();
-    this.emit();
   }
 
   async pickReward(chosenId: string): Promise<void> {
@@ -1059,21 +855,15 @@ export class GameController {
   resume(): void {
     if (this.app.phase !== 'PAUSED') return;
     if (this.app.pauseReason === 'save-failed') return;
-    const needsPlacement = this.app.pauseReason === 'tracking' && this.app.mode === 'ar' && this.trackingNeedsReplace;
-    this.pausedFrom = needsPlacement ? (this.app.returnState?.phase ?? null) : null;
-    this.trackingNeedsReplace = false;
     this.inactivity.reset();
     this.notice = this.notice === 'tracking' ? null : this.notice;
-    this.dispatch({ type: 'RESUME', needsPlacement });
-    if (needsPlacement) this.d.ar?.restartPlacement(); // 진행은 보존한 채 배치 모드만 다시 연다
-    // 일시정지 중에 캐치 저장이 끝났다면 이제 친구 카드를 보여 준다
-    if (this.catchUiOwed && this.phase() === 'CAPTURE') this.completeCatchUi();
-    else if (this.catchUiOwed && this.phase() === 'HUNT_ENCOUNTER') this.completeHuntCatch();
+    this.dispatch({ type: 'RESUME', needsPlacement: false });
+    // 일시정지 중에 캐치 저장이 끝났다면 이제 월드 효과를 내고 찾기로 돌아간다
+    if (this.catchUiOwed && this.phase() === 'HUNT_ENCOUNTER') this.completeHuntCatch();
     // 크게 어긋났다는 판단이 있었다면 재개한 뒤 "다시 숨기기"를 제안한다 (진행은 그대로)
     if (this.huntSession && this.huntOfferRehide && this.phase() === 'HUNT_SEEKING') this.emit();
     this.emit();
   }
-  private trackingNeedsReplace = false;
 
   async quit(): Promise<void> {
     this.notice = null;
@@ -1088,18 +878,10 @@ export class GameController {
   /** 세 친구를 모두 만났는데 나가 버린 모험은 바로 마무리해 선물을 받을 수 있게 한다(새로고침 없이). */
   private async finishIfAllMet(): Promise<void> {
     const run = this.save.activeRun;
-    if (!run || run.completedSlots.length !== GAME_CONFIG.encounterCount) return;
+    if (!run || run.completedSlots.length !== run.slots.length) return;
     const at = this.iso();
     if (!(await this.update((cur) => applyFinish(cur, run.id, at, this.d.content)))) return;
     if (this.save.pendingReward) this.dispatch({ type: 'OPEN_REWARD' });
-  }
-
-  async switchTo2D(): Promise<void> {
-    if (this.app.phase !== 'PAUSED' && this.app.phase !== 'AR_PLACEMENT') return;
-    await this.endAR();
-    this.dispatch({ type: 'START_2D' });
-    this.enterEncounterIfResuming();
-    this.emit();
   }
 
   private async endAR(): Promise<void> {
@@ -1116,26 +898,13 @@ export class GameController {
   private resetEncounter(): void {
     this.plan = null;
     this.mini = null;
-    this.peek = null;
     this.capture = null;
     this.stageModel = null;
     this.pendingCatchResult = null;
   }
 
-  private readonly placementListeners = new Set<(e: 'placement-ready' | 'placement-lost') => void>();
-
-  /** AR 배치 화면이 안정 후보 상태를 구독한다 */
-  onARPlacement(cb: (e: 'placement-ready' | 'placement-lost') => void): () => void {
-    this.placementListeners.add(cb);
-    return () => void this.placementListeners.delete(cb);
-  }
-
   private onARStatus(e: ARRuntimeEvent): void {
     switch (e.type) {
-      case 'placement-ready':
-      case 'placement-lost':
-        this.placementListeners.forEach((l) => l(e.type as 'placement-ready' | 'placement-lost'));
-        break;
       case 'tracking-lost':
         this.notice = 'tracking';
         this.pause('tracking');
@@ -1146,12 +915,8 @@ export class GameController {
         this.emit();
         break;
       case 'discontinuity':
-        if (this.huntSession) {
-          // 숨바꼭질: 무대를 다시 놓는 게 아니라, 숨긴 위치가 틀어졌을 수 있으니 "다시 숨기기"를 제안한다
-          this.huntOfferRehide = true;
-        } else {
-          this.trackingNeedsReplace = true;
-        }
+        // 숨긴 위치가 틀어졌을 수 있으니 재개할 때 "다시 숨기기"를 제안한다 (이미 찾은 친구는 유지)
+        if (this.huntSession) this.huntOfferRehide = true;
         this.pause('tracking');
         break;
       case 'ended': {
