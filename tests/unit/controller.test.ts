@@ -2,35 +2,14 @@ import { describe, expect, test, vi } from 'vitest';
 import { getContent } from '../../src/content';
 import { createAudioService } from '../../src/audio/AudioService';
 import { GameController, type ControllerDeps } from '../../src/app/GameController';
-import type { ARRuntime, ARRuntimeEvent, ARSupport } from '../../src/app/ports';
-import { FlatScene } from '../../src/render/FlatScene';
+import { makeFakeAR } from '../helpers/fakeAR';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { RevisionConflictError, SaveFailedError, type SaveRepository } from '../../src/storage/SaveRepository';
 import type { SaveV1 } from '../../src/core/types';
 
 const content = getContent();
 
-function makeAR(opts: { support?: ARSupport; startRejects?: boolean } = {}): ARRuntime & { events: ((e: ARRuntimeEvent) => void)[]; ended: number } {
-  const events: ((e: ARRuntimeEvent) => void)[] = [];
-  const ar = {
-    events,
-    ended: 0,
-    support: async () => opts.support ?? { supported: true, reason: 'ok' as const },
-    preload: async () => {},
-    start: async () => {
-      if (opts.startRejects) throw new Error('denied');
-      return new FlatScene();
-    },
-    confirmPlacement: vi.fn(() => true),
-    restartPlacement: vi.fn(),
-    end: async () => void (ar.ended += 1),
-    subscribe: (cb: (e: ARRuntimeEvent) => void) => {
-      events.push(cb);
-      return () => void events.splice(events.indexOf(cb), 1);
-    },
-  };
-  return ar;
-}
+const makeAR = makeFakeAR;
 
 let idCounter = 0;
 function deps(repo: SaveRepository, over: Partial<ControllerDeps> = {}): ControllerDeps {

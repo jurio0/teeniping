@@ -1,7 +1,10 @@
 import type { ARRuntime, ARRuntimeEvent, ARSupport } from '../app/ports';
 import type { ScenePort } from '../render/ScenePort';
 import { detectARSupport, type XRSystemProbe } from './capabilities';
-import { evaluateHit } from './placement';
+import { HuntRenderer, type RenderFriend } from '../render/HuntRenderer';
+import type { HuntLevel } from '../core/hunt/types';
+import { projectNdc } from './projection';
+import { evaluateHit, evaluateSurface } from './placement';
 import { PlacementFlow } from './placementFlow';
 import { ARSessionController, type RendererLike, type XRSystemLike } from './sessionLifecycle';
 import { TrackingMonitor } from './trackingMonitor';
@@ -41,6 +44,20 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
   let overlayCleanup: (() => void) | null = null;
   let ending = false;
   let started = false;
+  // ───── 숨바꼭질 ─────
+  let hunt: HuntRenderer | null = null;
+  let surface: { pos: V3 } | null = null;
+  let camState: { pos: V3; viewInverse: number[]; projection: number[]; viewport: { width: number; height: number } } | null = null;
+  let huntFrame: { level: HuntLevel; helped: (slot: number) => 0 | 1 | 2 } = { level: 1, helped: () => 0 };
+  const textureCache = new Map<string, import('three').Texture>();
+
+  /** 친구의 투영 위치가 시야 안인지: 화면 중심 기준 NDC로 판단한다 (카메라 뒤는 제외) */
+  function inViewOf(slot: number): boolean {
+    const probe = hunt?.worldProbes().find((p) => p.slot === slot);
+    if (!probe || !camState) return false;
+    const n = projectNdc([probe.pos[0], probe.pos[1] + 0.09, probe.pos[2]], camState.viewInverse, camState.projection);
+    return !n.behind && Math.abs(n.x) <= 1.05 && Math.abs(n.y) <= 1.05 && n.z <= 1;
+  }
 
   function onFrame(timeMs: number, frame: XRFrame | undefined): void {
     if (!frame || !scene || !localSpace || !renderer) return;
@@ -49,6 +66,8 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
 
     const pose = frame.getViewerPose(localSpace);
     if (!pose) {
+      surface = null;
+      camState = null;
       // 추적 중단: 입력/게임 시간을 멈추는 것은 컨트롤러(pause)가 한다. 여기서는 판정만 한다.
       monitor?.onFrame(timeMs, { valid: false });
       renderer.render(scene.render(), (renderer.xr.getCamera() as import('three').Camera));
@@ -75,9 +94,30 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
       if (g === 'offer-2d') emit({ type: 'fallback-offer' });
     }
 
+    // 숨바꼭질: 화면 중앙 hit-test에서 숨길 수 있는 표면 점을 얻는다 (배치 흐름과 별개)
+    surface = null;
+    if (hitSource) {
+      for (const r of frame.getHitTestResults(hitSource)) {
+        const hp = r.getPose(localSpace);
+        const cand = hp ? evaluateSurface(hp.transform.matrix, cameraPos) : null;
+        if (cand) {
+          surface = { pos: cand.pos };
+          break;
+        }
+      }
+    }
+
     const cam = renderer.xr.getCamera() as import('three').PerspectiveCamera;
+    const canvasRect = canvas?.getBoundingClientRect();
+    camState = {
+      pos: cameraPos,
+      viewInverse: Array.from(cam.matrixWorldInverse.elements),
+      projection: Array.from(cam.projectionMatrix.elements),
+      viewport: { width: canvasRect?.width ?? window.innerWidth, height: canvasRect?.height ?? window.innerHeight },
+    };
     scene.setCamera(cam);
     scene.update(dt, cameraPos);
+    hunt?.update({ cam: cameraPos, level: huntFrame.level, inView: inViewOf, helped: huntFrame.helped, nowMs: timeMs });
     renderer.render(scene.render(), cam);
   }
 
@@ -120,6 +160,14 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
 
       scene = new XRSceneCtor(THREE, renderer);
       scene.mount(overlayRoot);
+      const texLoader = new THREE.TextureLoader();
+      hunt = new HuntRenderer(THREE, scene.render(), async (url) => {
+        const hit = textureCache.get(url);
+        if (hit) return hit;
+        const tex = await texLoader.loadAsync(url);
+        textureCache.set(url, tex);
+        return tex;
+      });
       monitor = new TrackingMonitor((e) => {
         emit({ type: e === 'lost' ? 'tracking-lost' : e === 'recovered' ? 'tracking-recovered' : e === 'fallback-offer' ? 'fallback-offer' : 'discontinuity' });
       });
@@ -132,6 +180,12 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
         onEnd: () => {
           overlayCleanup?.();
           overlayCleanup = null;
+          hunt?.dispose();
+          hunt = null;
+          for (const t of textureCache.values()) t.dispose();
+          textureCache.clear();
+          surface = null;
+          camState = null;
           scene?.dispose();
           scene = null;
           renderer?.dispose();
@@ -170,6 +224,28 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
       if (!flow || !scene) return;
       scene.unplace();
       flow.restart(performance.now());
+    },
+
+    surfaceHit: () => surface,
+    cameraState: () => camState,
+    setHuntFriends(friends: readonly RenderFriend[]): void {
+      hunt?.setFriends(friends);
+    },
+    setHuntFrame(args): void {
+      huntFrame = args;
+    },
+    markHuntFound(slot: number): void {
+      hunt?.markFound(slot);
+    },
+    huntEffect(kind, slot): void {
+      if (kind === 'burst') hunt?.burst(slot);
+      else hunt?.bounce(slot);
+    },
+    showFootprints(to): void {
+      hunt?.showFootprints(cameraPos, to);
+    },
+    clearHunt(): void {
+      hunt?.clear();
     },
 
     async end(): Promise<void> {

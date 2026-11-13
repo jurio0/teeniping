@@ -2,8 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { getContent } from '../../src/content';
 import { createAudioService } from '../../src/audio/AudioService';
 import { GameController, type ControllerDeps } from '../../src/app/GameController';
-import type { ARRuntime, ARRuntimeEvent } from '../../src/app/ports';
-import { FlatScene } from '../../src/render/FlatScene';
+import { makeFakeAR } from '../helpers/fakeAR';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { SaveFailedError, type LoadResult, type SaveRepository } from '../../src/storage/SaveRepository';
 import { createDefaultSave, validateSave, SaveValidationError } from '../../src/core/saveSchema';
@@ -78,17 +77,7 @@ describe('리뷰 #2 이어하기 중 AR에서 2D로 바꾸면 화면이 비지 �
     const a = await mk(repo);
     await toRequest(a);
     await catchOne(a);
-    const ar: ARRuntime & { fire: (e: ARRuntimeEvent) => void } = (() => {
-      const ls: ((e: ARRuntimeEvent) => void)[] = [];
-      return {
-        support: async () => ({ supported: true, reason: 'ok' as const }),
-        preload: async () => {},
-        start: async () => new FlatScene(),
-        confirmPlacement: () => true, restartPlacement() {}, end: async () => {},
-        subscribe: (cb) => (ls.push(cb), () => void ls.splice(ls.indexOf(cb), 1)),
-        fire: (e) => ls.forEach((l) => l(e)),
-      };
-    })();
+    const ar = makeFakeAR();
     const b = await mk(repo, { ar });
     await b.confirmAdventure();
     await b.chooseMode('ar', document.createElement('div'));
@@ -170,13 +159,10 @@ describe('리뷰 #5 boot는 저장소 오류에도 reject하지 않는다', () =
 
 describe('리뷰 #8 AR 불연속 뒤 다시 놓기는 배치 모드를 다시 연다', () => {
   test('needsPlacement 재개 시 ar.restartPlacement가 호출된다', async () => {
+    const ar = makeFakeAR();
     let restarted = 0;
-    const ls: ((e: ARRuntimeEvent) => void)[] = [];
-    const ar: ARRuntime = {
-      support: async () => ({ supported: true, reason: 'ok' }), preload: async () => {}, start: async () => new FlatScene(),
-      confirmPlacement: () => true, restartPlacement: () => void restarted++, end: async () => {},
-      subscribe: (cb) => (ls.push(cb), () => void 0),
-    };
+    ar.restartPlacement = () => void restarted++;
+    const ls = ar.events;
     const c = await mk(new MemoryRepository(content), { ar });
     await c.confirmAdventure();
     await c.chooseMode('ar', document.createElement('div'));
