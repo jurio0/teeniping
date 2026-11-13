@@ -34,7 +34,7 @@
     <h1>AR 걷기 시험</h1>
     <p class="warn">버릴 시험 페이지예요. 게임이 아니라 &quot;걸어 다녀도 하트가 제자리에 있는가&quot;를 재는 용도예요.</p>
     <p id="support">AR 지원 확인 중…</p>
-    <p>순서: 시작 → 바닥 비추기 → <b>기준 표식 놓기</b> → 방을 한 바퀴 걷고 돌아와 오차 확인 → <b>스캔 시작</b>(방 훑기) → <b>스캔 끝</b> → <b>자동 숨기기</b> → 찾기</p>
+    <p>순서: 시작 → 바닥 비추기 → <b>기준 표식 놓기</b> → 방을 한 바퀴 걷고 돌아와 오차 확인 → <b>스캔 시작</b>(방 훑기) → <b>스캔 끝</b> → <b>내가 숨길래</b> 또는 <b>알아서 숨겨줘</b> → 찾기</p>
     <button id="start" class="primary">AR 시작</button>
     <p id="startmsg"></p>
   </div>
@@ -44,10 +44,12 @@
     <div id="slots" class="panel"></div>
     <div id="hint" class="panel"></div>
     <div id="toast" class="panel"></div>
+    <button id="bHideHere" class="primary" style="display:none;position:absolute;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom) + 200px);pointer-events:auto;min-height:80px;font-size:22px">여기 숨기기</button>
     <div id="bar">
       <button id="bMarker">기준 표식 놓기</button>
       <button id="bScan" aria-pressed="false">스캔 시작</button>
-      <button id="bHide" class="primary">자동 숨기기</button>
+      <button id="bManual" class="primary" aria-pressed="false">내가 숨길래</button>
+      <button id="bHide">알아서 숨겨줘</button>
       <button id="bAnchor" aria-pressed="true">앵커 사용 켜짐</button>
       <button id="bEnd">끝내기</button>
     </div>

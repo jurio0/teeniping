@@ -5,7 +5,10 @@
  * 세 가지를 잰다.
  *  1) 기준 표식: 같은 위치를 '고정 좌표'(빨강)와 '앵커'(초록) 두 방식으로 놓는다 → 걷다 오면 둘의 어긋남(cm)
  *  2) 스캔: 보호자가 방을 훑는 동안 화면 중앙이 닿은 바닥/탁자 표면 점을 모은다 (평면 감지 가능하면 평면 수도 센다)
- *  3) 자동 숨기기: 모은 점 중 서로 떨어진 5곳을 골라 숨기고, 가까이 가면 '짠!' 하고 나타난다 → 직접 눌러 찾기
+ *  3) 숨기기 두 방식 비교
+ *     - 자동: 스캔으로 모은 점 중 서로 떨어진 5곳을 앱이 고른다
+ *     - 직접: 보호자가 분홍 고리를 원하는 자리에 맞추고 '여기 숨기기'를 누른다 (5마리)
+ *     숨긴 뒤에는 가까이 가면 '짠!' 하고 나타나고, 눌러서 찾는다.
  */
 import * as THREE from 'three';
 
@@ -26,6 +29,7 @@ const state = {
   hitSource: null as XRHitTestSource | null,
   localSpace: null as XRReferenceSpace | null,
   scanning: false,
+  hiding: false, // 직접 숨기기 모드
   useAnchor: true,
   spots: [] as V3[], // 스캔으로 모은 표면 점
   hidden: [] as { id: number; pos: V3; found: boolean; mesh: THREE.Mesh; revealed: boolean }[],
@@ -255,6 +259,48 @@ function updateAnchor(frame: XRFrame): void {
   }
 }
 
+// ───────── 직접 숨기기 ─────────
+const MAX_HIDDEN = 5;
+function hideHere(): void {
+  if (!state.hiding) return;
+  if (!lastHit) return toast('바닥이나 탁자를 비춰서 분홍 고리가 보이게 해 주세요');
+  if (state.hidden.length >= MAX_HIDDEN) return toast('5마리를 모두 숨겼어요! 숨기기 끝을 눌러 주세요');
+  if (state.hidden.some((h) => dist(h.pos, lastHit!) < 0.3)) return toast('너무 가까워요. 조금 떨어진 곳에 숨겨 주세요');
+  const i = state.hidden.length;
+  const mesh = friendMesh(COLORS[i % COLORS.length]!);
+  mesh.position.set(...lastHit);
+  state.hidden.push({ id: i, pos: lastHit, found: false, mesh, revealed: false });
+  renderSlots();
+  toast(`${NAMES[i]} 숨김 (${state.hidden.length}/${MAX_HIDDEN})`, 1200);
+  if (state.hidden.length >= MAX_HIDDEN) finishHiding();
+}
+
+function toggleHiding(): void {
+  if (state.hiding) return finishHiding();
+  // 새로 시작하면 이전에 숨긴 것을 지운다
+  for (const h of state.hidden) h.mesh.removeFromParent();
+  state.hidden = [];
+  state.scanning = false;
+  $('bScan').setAttribute('aria-pressed', 'false');
+  $('bScan').textContent = '스캔 시작';
+  state.hiding = true;
+  $('bManual').setAttribute('aria-pressed', 'true');
+  $('bManual').textContent = '숨기기 끝';
+  $('bHideHere').style.display = 'block';
+  renderSlots();
+  toast('아이는 눈을 감아 주세요! 숨길 자리에 고리를 맞추고 [여기 숨기기]', 3000);
+}
+
+function finishHiding(): void {
+  state.hiding = false;
+  $('bManual').setAttribute('aria-pressed', 'false');
+  $('bManual').textContent = '내가 숨길래';
+  $('bHideHere').style.display = 'none';
+  // 숨긴 친구는 찾기 시작 전까지 화면에서 모두 가린다
+  for (const h of state.hidden) h.mesh.visible = false;
+  toast(state.hidden.length ? `${state.hidden.length}마리가 숨었어요! 이제 찾아보세요` : '아무도 숨기지 않았어요', 2500);
+}
+
 // ───────── 자동 숨기기 / 찾기 ─────────
 function autoHide(): void {
   if (state.spots.length < 5) return toast(`스캔한 자리가 ${state.spots.length}곳이라 부족해요. 더 훑어 주세요 (5곳 이상)`);
@@ -287,6 +333,13 @@ function autoHide(): void {
 }
 
 function updateHidden(): void {
+  if (state.hiding) {
+    for (const h of state.hidden) h.mesh.visible = true;
+    const hint = $('hint');
+    hint.style.display = 'block';
+    hint.textContent = `숨기는 중 ${state.hidden.length}/${MAX_HIDDEN}`;
+    return;
+  }
   let nearest = Infinity;
   for (const h of state.hidden) {
     if (h.found) continue;
@@ -315,6 +368,7 @@ function isInView(p: V3): boolean {
 
 // 화면 터치 → 보이는 친구 선택 (64px 이상 영역으로 확장)
 $('tap').addEventListener('pointerdown', (e) => {
+  if (state.hiding) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
   let hit: (typeof state.hidden)[number] | null = null;
@@ -369,7 +423,12 @@ $('bScan').addEventListener('click', () => {
   $('bScan').textContent = state.scanning ? '스캔 끝' : '스캔 시작';
   if (state.scanning) toast('방을 천천히 훑어 주세요 (바닥·탁자 위주)', 2500);
 });
-$('bHide').addEventListener('click', autoHide);
+$('bHide').addEventListener('click', () => {
+  if (state.hiding) finishHiding();
+  autoHide();
+});
+$('bManual').addEventListener('click', toggleHiding);
+$('bHideHere').addEventListener('click', hideHere);
 $('bAnchor').addEventListener('click', () => {
   state.useAnchor = !state.useAnchor;
   $('bAnchor').setAttribute('aria-pressed', String(state.useAnchor));
