@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadManifest, resolveOnDisk } from './lib/manifest';
+import { CUES } from '../src/audio/cues';
 import { checkContent } from '../src/content/checks';
 import type { GameContent } from '../src/core/types';
 
@@ -32,8 +33,7 @@ if (!existsSync(contentPath)) {
     if (!existsSync(file)) errors.push(`built asset missing: ${a.assetUrl}`);
     else if (createHash('sha256').update(readFileSync(file)).digest('hex') !== a.sourceSha256) errors.push(`built asset sha mismatch: ${a.assetUrl}`);
   }
-  // cue 존재 검사는 오디오 cue 표(Task 15) 구현 후 연결한다.
-  errors.push(...checkContent(content));
+  errors.push(...checkContent(content, new Set(Object.keys(CUES))));
 }
 
 if (errors.length > 0) {
