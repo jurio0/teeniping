@@ -56,6 +56,22 @@ npm run preview
    (또는 PC Chrome 의 `chrome://inspect/#devices` → Port forwarding 에 `5173 → localhost:5173` 추가)
 4. 폰 Chrome 에서 `http://localhost:5173` 을 엽니다. localhost 는 보안 컨텍스트로 취급됩니다.
 
+### 방법 A-2 — `adb` 없이 (PC Chrome 의 포트 포워딩)
+
+USB 로 연결하고 `npm run dev` 를 켠 뒤, PC Chrome 의 `chrome://inspect/#devices` 에서 "Discover USB devices"를 체크하고
+"Port forwarding…" 에 `5173` → `localhost:5173` 을 추가하세요. 폰 Chrome 에서 `http://localhost:5173` 을 엽니다. `adb` 설치가 필요 없습니다.
+
+### 방법 A-3 — 케이블 없이 (Cloudflare 임시 터널, 계정 불필요)
+
+```sh
+brew install cloudflared
+npm run dev                                         # 터미널 1
+cloudflared tunnel --url http://localhost:5173      # 터미널 2 → https://….trycloudflare.com 주소가 출력됨
+```
+
+출력된 `https://….trycloudflare.com` 주소를 폰에서 엽니다(HTTPS 이므로 AR 조건을 충족). 터널을 끄면 주소가 사라집니다.
+`vite.config.ts` 가 `*.trycloudflare.com` 호스트만 허용합니다.
+
 ### 방법 B — 신뢰할 수 있는 HTTPS 배포
 
 `npm run build` 의 결과(`dist/`)를 HTTPS 정적 호스팅에 올립니다. 서비스 워커는 아직 없으므로 첫 방문 때 네트워크가 필요합니다.
