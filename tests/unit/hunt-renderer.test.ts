@@ -168,15 +168,31 @@ describe('정리', () => {
     expect(() => upd()).not.toThrow();
     expect(r.worldProbes()).toEqual([]);
   });
-  test('이미지가 늦게 도착해도 이미 정리된 뒤라면 장면을 더럽히지 않는다', async () => {
+  test('이미지가 늦게 도착해도 이미 정리된 뒤라면 장면에 붙지 않는다 (clear 뒤 도착)', async () => {
     let resolve!: (t: THREE.Texture) => void;
     const slow = new HuntRenderer(THREE, scene, () => new Promise<THREE.Texture>((r2) => (resolve = r2)));
     slow.setFriends(friends(1));
+    const group = scene.getObjectByName('hunt-friend-0')!; // clear 전에 만든 그룹의 참조를 잡아 둔다
     slow.clear();
     resolve(new THREE.Texture());
     await new Promise((res) => setTimeout(res, 5));
+    // 가드가 없으면 이미 버려진 그룹에 스프라이트가 뒤늦게 붙는다
+    expect(group.getObjectByName('hunt-sprite-0')).toBeUndefined();
     expect(scene.children.filter((c) => c.name.startsWith('hunt-') && c.name !== 'hunt-footprints')).toHaveLength(0);
     expect(slow.worldProbes()).toEqual([]);
+  });
+  test('목록을 다시 설정한 뒤 도착한 옛 이미지는 새 친구에 붙지 않는다', async () => {
+    const resolvers: ((t: THREE.Texture) => void)[] = [];
+    const slow = new HuntRenderer(THREE, scene, () => new Promise<THREE.Texture>((r2) => resolvers.push(r2)));
+    slow.setFriends(friends(1)); // 요청 #0
+    slow.setFriends(friends(1)); // 같은 slot 0을 다시 설정 (요청 #1)
+    const current = scene.getObjectByName('hunt-friend-0')!;
+    resolvers[0]!(new THREE.Texture()); // 옛 요청이 먼저 도착
+    await new Promise((res) => setTimeout(res, 5));
+    expect(current.getObjectByName('hunt-sprite-0')).toBeUndefined();
+    resolvers[1]!(new THREE.Texture()); // 새 요청이 도착하면 붙는다
+    await new Promise((res) => setTimeout(res, 5));
+    expect(current.getObjectByName('hunt-sprite-0')).toBeDefined();
   });
   test('dispose는 발자국 컨테이너까지 장면에서 완전히 지운다', () => {
     r.setFriends(friends());

@@ -46,7 +46,6 @@ export class HuntRenderer {
   private readonly entries = new Map<number, FriendEntry>();
   private readonly footprints: Group;
   private particles: { mesh: Mesh; bornMs: number; v: V3 }[] = [];
-  private epoch = 0;
   private lastNowMs = 0;
   private disposed = false;
 
@@ -63,7 +62,6 @@ export class HuntRenderer {
   setFriends(friends: readonly RenderFriend[]): void {
     if (this.disposed) return;
     this.removeEntries();
-    const epoch = ++this.epoch;
     for (const f of friends) {
       const group = new this.T.Group();
       group.name = `hunt-friend-${f.slot}`;
@@ -88,17 +86,17 @@ export class HuntRenderer {
       this.scene.add(group);
       const entry: FriendEntry = { ...f, group, sparkle, halo, sprite: null, bounceAt: null };
       this.entries.set(f.slot, entry);
-      void this.attachSprite(entry, epoch);
+      void this.attachSprite(entry);
     }
   }
 
-  private async attachSprite(e: FriendEntry, epoch: number): Promise<void> {
+  private async attachSprite(e: FriendEntry): Promise<void> {
     const a = e.appearance;
     if (!a) return;
     try {
       const tex = await this.loadTexture(a.assetUrl);
       // 그 사이 정리되었거나 다른 친구 목록으로 바뀌었다면 장면을 더럽히지 않는다
-      if (this.disposed || epoch !== this.epoch || this.entries.get(e.slot) !== e) {
+      if (this.disposed || this.entries.get(e.slot) !== e) {
         tex.dispose?.();
         return;
       }
@@ -250,7 +248,6 @@ export class HuntRenderer {
   }
 
   clear(): void {
-    this.epoch++;
     this.removeEntries();
     for (const p of this.particles) this.disposeParticle(p.mesh);
     this.particles = [];
