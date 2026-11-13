@@ -64,7 +64,7 @@ export function App() {
       {screen}
       <StorageBanner onParent={() => setParentOpen(true)} />
       {parentOpen && <ParentPanel onClose={() => setParentOpen(false)} />}
-      {ui.caption && !['HUNT_SEEKING', 'HUNT_ENCOUNTER'].includes(phase) && (
+      {ui.caption && !['HUNT_SEEKING', 'HUNT_ENCOUNTER', 'PAUSED'].includes(phase) && (
         <div className="caption" role="status" data-testid="caption">{ui.caption}</div>
       )}
     </div>

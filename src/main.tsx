@@ -8,6 +8,7 @@ import { GameController } from './app/GameController';
 import { AppContext } from './app/store';
 import { createAudioService } from './audio/AudioService';
 import { exposeDebug } from './debug/exposeDebug';
+import type { FakeArHandle } from './debug/fakeArRuntime';
 import type { GameContent } from './core/types';
 import { createARRuntime } from './xr/ARRuntime';
 import { openRepository } from './storage/SaveRepository';
@@ -23,17 +24,31 @@ async function start(): Promise<void> {
     AudioContextCtor: window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext,
   });
   const repo = await openRepository(content);
+
+  // 개발 서버에서만: ?fakear=1 이면 가짜 AR로 숨바꼭질 전체를 데스크톱에서 확인한다.
+  // 동적 import라서 프로덕션 번들에는 들어가지 않는다 (import.meta.env.DEV가 false면 이 가지가 제거된다).
+  let fakeAr: FakeArHandle | undefined;
+  let ar = createARRuntime();
+  if (import.meta.env.DEV) {
+    const q = new URLSearchParams(location.search);
+    if (q.has('fakear') || q.has('noar')) {
+      const { createFakeAr } = await import('./debug/fakeArRuntime');
+      fakeAr = createFakeAr({ supported: !q.has('noar'), startRejects: q.get('fakear') === 'deny' });
+      ar = fakeAr.runtime;
+    }
+  }
+
   const controller = new GameController({
     repo,
     content,
     audio,
-    ar: createARRuntime(),
+    ar,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
     newSeed: () => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 1) >>> 0,
   });
   await controller.boot();
-  exposeDebug(controller);
+  exposeDebug(controller, fakeAr);
   document.addEventListener('visibilitychange', () => controller.setDocumentHidden(document.hidden));
   createFrameLoop({ tick: (dt) => controller.tick(dt), onError: (e) => console.error(e) }).start();
 
