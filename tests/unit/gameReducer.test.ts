@@ -163,3 +163,58 @@ describe('Task 17 보강: 선물 복구와 배치 중 2D 전환', () => {
     expect(reduce(paused, { type: 'START_2D' })).toMatchObject({ phase: 'INTRO', mode: 'flat', returnState: null, pauseReason: null });
   });
 });
+
+describe('숨바꼭질 단계 (Task 9)', () => {
+  test('홈 → 사냥 시작(AR 준비) → 숨기기 → 찾기 → 놀이 → 찾기 → 완료', () => {
+    let s = at('HOME');
+    s = reduce(s, { type: 'HUNT_START' });
+    expect(s.phase).toBe('HUNT_HIDING');
+    expect(s.mode).toBe('ar');
+    s = reduce(s, { type: 'HUNT_SEEK' });
+    expect(s.phase).toBe('HUNT_SEEKING');
+    s = reduce(s, { type: 'HUNT_ENCOUNTER' });
+    expect(s.phase).toBe('HUNT_ENCOUNTER');
+    s = reduce(s, { type: 'HUNT_BACK_TO_SEEK' });
+    expect(s.phase).toBe('HUNT_SEEKING');
+    s = reduce(s, { type: 'HUNT_DONE' });
+    expect(s.phase).toBe('HUNT_DONE');
+  });
+  test('GARDEN에서도 사냥을 시작할 수 있다', () => {
+    expect(reduce(at('GARDEN'), { type: 'HUNT_START' }).phase).toBe('HUNT_HIDING');
+  });
+  test('순서에 맞지 않는 사냥 이벤트는 무시된다', () => {
+    const h = at('HOME');
+    expect(reduce(h, { type: 'HUNT_SEEK' })).toBe(h);
+    expect(reduce(h, { type: 'HUNT_ENCOUNTER' })).toBe(h);
+    const hiding = at('HUNT_HIDING', { mode: 'ar' });
+    expect(reduce(hiding, { type: 'HUNT_ENCOUNTER' })).toBe(hiding);
+    expect(reduce(hiding, { type: 'HUNT_DONE' })).toBe(hiding);
+  });
+  test('놀이 중(HUNT_*)에도 일시정지·재개·종료가 된다', () => {
+    for (const phase of ['HUNT_HIDING', 'HUNT_SEEKING', 'HUNT_ENCOUNTER'] as const) {
+      const playing = at(phase, { mode: 'ar' });
+      const paused = reduce(playing, { type: 'PAUSE', reason: 'tracking' });
+      expect(paused.phase).toBe('PAUSED');
+      expect(reduce(paused, { type: 'RESUME', needsPlacement: false })).toEqual(playing);
+      expect(reduce(playing, { type: 'QUIT' }).phase).toBe('HOME');
+    }
+  });
+  test('HUNT_DONE 뒤: 선물이 있으면 REWARD_CHOICE, 없으면 GARDEN', () => {
+    expect(reduce(at('HUNT_DONE'), { type: 'FINISH_SHOWN', hasPendingReward: true }).phase).toBe('REWARD_CHOICE');
+    expect(reduce(at('HUNT_DONE'), { type: 'FINISH_SHOWN', hasPendingReward: false }).phase).toBe('GARDEN');
+  });
+  test('REWARD_CHOICE에서는 사냥을 새로 시작할 수 없다 (받지 않은 선물이 먼저)', () => {
+    const r = at('REWARD_CHOICE');
+    expect(reduce(r, { type: 'HUNT_START' })).toBe(r);
+  });
+  test('이미 사냥 중이면 HUNT_START는 무시', () => {
+    const s = at('HUNT_SEEKING', { mode: 'ar' });
+    expect(reduce(s, { type: 'HUNT_START' })).toBe(s);
+  });
+  test('다시 숨기기(HUNT_REHIDE): 찾는 중·놀이 중에서 숨기기로 돌아간다', () => {
+    expect(reduce(at('HUNT_SEEKING', { mode: 'ar' }), { type: 'HUNT_REHIDE' }).phase).toBe('HUNT_HIDING');
+    expect(reduce(at('HUNT_HIDING', { mode: 'ar' }), { type: 'HUNT_REHIDE' }).phase).toBe('HUNT_HIDING');
+    const h = at('HOME');
+    expect(reduce(h, { type: 'HUNT_REHIDE' })).toBe(h);
+  });
+});

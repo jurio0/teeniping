@@ -2,7 +2,9 @@ import type { GameMode } from './types';
 
 export type Phase =
   | 'BOOT' | 'HOME' | 'ADVENTURE_SELECT' | 'MODE_SELECT' | 'AR_REQUEST' | 'AR_PLACEMENT' | 'TWO_D_READY'
-  | 'INTRO' | 'FIND' | 'REQUEST' | 'CAPTURE' | 'FRIEND_CARD' | 'ADVENTURE_COMPLETE' | 'REWARD_CHOICE' | 'GARDEN' | 'PAUSED';
+  | 'INTRO' | 'FIND' | 'REQUEST' | 'CAPTURE' | 'FRIEND_CARD' | 'ADVENTURE_COMPLETE' | 'REWARD_CHOICE' | 'GARDEN' | 'PAUSED'
+  // 숨바꼭질 (설계서 6.1)
+  | 'HUNT_HIDING' | 'HUNT_SEEKING' | 'HUNT_ENCOUNTER' | 'HUNT_DONE';
 
 export type PauseReason = 'tracking' | 'hidden' | 'inactive' | 'break' | 'user' | 'save-failed';
 
@@ -38,12 +40,19 @@ export type AppEvent =
   | { type: 'QUIT' }
   | { type: 'OPEN_GARDEN' }
   /** 부팅 직후 받지 않은 선물이 남아 있을 때 선물 선택으로 이어간다 */
-  | { type: 'OPEN_REWARD' };
+  | { type: 'OPEN_REWARD' }
+  // 숨바꼭질
+  | { type: 'HUNT_START' }
+  | { type: 'HUNT_SEEK' }
+  | { type: 'HUNT_ENCOUNTER' }
+  | { type: 'HUNT_BACK_TO_SEEK' }
+  | { type: 'HUNT_REHIDE' }
+  | { type: 'HUNT_DONE' };
 
 export const initialAppState: AppState = { phase: 'BOOT', mode: null, returnState: null, pauseReason: null, resumeIsMidRun: false };
 
 /** 일시정지할 수 있는 '놀이 중' 상태 */
-const PAUSABLE: ReadonlySet<Phase> = new Set(['AR_PLACEMENT', 'INTRO', 'FIND', 'REQUEST', 'CAPTURE', 'FRIEND_CARD']);
+const PAUSABLE: ReadonlySet<Phase> = new Set(['AR_PLACEMENT', 'INTRO', 'FIND', 'REQUEST', 'CAPTURE', 'FRIEND_CARD', 'HUNT_HIDING', 'HUNT_SEEKING', 'HUNT_ENCOUNTER']);
 
 const to = (s: AppState, phase: Phase, extra: Partial<AppState> = {}): AppState => ({ ...s, phase, ...extra });
 const home: AppState = { ...initialAppState, phase: 'HOME' };
@@ -111,8 +120,21 @@ export function reduce(s: AppState, e: AppEvent): AppState {
     case 'NEXT_FRIEND':
       if (s.phase !== 'FRIEND_CARD') return s;
       return to(s, e.remaining > 0 ? 'FIND' : 'ADVENTURE_COMPLETE');
+    case 'HUNT_START':
+      // 받지 않은 선물(REWARD_CHOICE)이 있으면 새 판보다 먼저 고르게 한다
+      return s.phase === 'HOME' || s.phase === 'GARDEN' || s.phase === 'ADVENTURE_SELECT' ? to(s, 'HUNT_HIDING', { mode: 'ar', resumeIsMidRun: false }) : s;
+    case 'HUNT_SEEK':
+      return s.phase === 'HUNT_HIDING' ? to(s, 'HUNT_SEEKING') : s;
+    case 'HUNT_ENCOUNTER':
+      return s.phase === 'HUNT_SEEKING' ? to(s, 'HUNT_ENCOUNTER') : s;
+    case 'HUNT_BACK_TO_SEEK':
+      return s.phase === 'HUNT_ENCOUNTER' ? to(s, 'HUNT_SEEKING') : s;
+    case 'HUNT_REHIDE':
+      return s.phase === 'HUNT_SEEKING' || s.phase === 'HUNT_HIDING' || s.phase === 'HUNT_ENCOUNTER' ? to(s, 'HUNT_HIDING') : s;
+    case 'HUNT_DONE':
+      return s.phase === 'HUNT_SEEKING' || s.phase === 'HUNT_ENCOUNTER' ? to(s, 'HUNT_DONE') : s;
     case 'FINISH_SHOWN':
-      if (s.phase !== 'ADVENTURE_COMPLETE') return s;
+      if (s.phase !== 'ADVENTURE_COMPLETE' && s.phase !== 'HUNT_DONE') return s;
       return to(s, e.hasPendingReward ? 'REWARD_CHOICE' : 'GARDEN', { mode: null });
     case 'REWARD_CHOSEN':
       return s.phase === 'REWARD_CHOICE' ? to(s, 'GARDEN') : s;
