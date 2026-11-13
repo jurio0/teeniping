@@ -1,7 +1,17 @@
 import type { ARRuntime, ARRuntimeEvent, ARSupport } from '../../src/app/ports';
 import type { V3 } from '../../src/core/hunt/types';
-import { FlatScene } from '../../src/render/FlatScene';
+import type { ScenePort } from '../../src/render/ScenePort';
 import type { RenderFriend } from '../../src/render/HuntRenderer';
+
+/** 화면 없이 ScenePort 계약만 만족하는 가짜 장면 */
+export const fakeScene = (): ScenePort => ({
+  mount() {},
+  setStage() {},
+  playEffect() {},
+  anchorOf: () => null,
+  setReducedMotion() {},
+  dispose() {},
+});
 
 export interface FakeAR extends ARRuntime {
   events: ((e: ARRuntimeEvent) => void)[];
@@ -34,7 +44,7 @@ export function makeFakeAR(opts: { support?: ARSupport; startRejects?: boolean }
     start: async () => {
       ar.started += 1;
       if (opts.startRejects) throw new Error('denied');
-      return new FlatScene();
+      return fakeScene();
     },
     confirmPlacement: () => true,
     restartPlacement: () => {},
