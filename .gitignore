@@ -1,2 +1,9 @@
 .DS_Store
 node_modules
+.superpowers
+dist
+public/assets/characters
+public/game-content.json
+public/source-catalog.json
+test-results
+playwright-report
