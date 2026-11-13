@@ -135,7 +135,7 @@ function blankSave(overrides: Partial<SaveV1> = {}): SaveV1 {
     (['gift', 'bubbles', 'memory', 'bloom', 'echo'] as MiniGameId[]).map((g) => [g, initialSkillState()]),
   ) as SaveV1['skills'];
   return {
-    schemaVersion: 1, contentVersion: 't', revision: 0, createdAt: 't', updatedAt: 't',
+    schemaVersion: 1, huntLevel: 1, huntRoundsCompleted: 0, contentVersion: 't', revision: 0, createdAt: 't', updatedAt: 't',
     settings: { sound: true, voice: true, music: true, reducedMotion: false, comfortMode: false, breakMinutes: 8, preferredMode: 'flat' },
     friends: {}, completedEpisodeIds: [], ownedDecorationIds: [], offeredDecorationIds: [], petals: 0,
     favoriteCharacterId: 'hachuping',

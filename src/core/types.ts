@@ -83,7 +83,7 @@ export interface SkillState {
 
 export interface RunSave {
   id: string;
-  kind: 'story' | 'free' | 'replay';
+  kind: 'story' | 'free' | 'replay' | 'hunt';
   episodeId?: string;
   worldId: string;
   seed: number;
@@ -95,6 +95,10 @@ export interface RunSave {
 
 export interface SaveV1 {
   schemaVersion: 1;
+  /** 숨바꼭질 단계 1..4 (설계서 7절). 5마리를 모두 찾으면 다음 단계를 제안한다 */
+  huntLevel: 1 | 2 | 3 | 4;
+  /** 완료한 숨바꼭질 판 수. 3판마다 장식 선택이 열린다 */
+  huntRoundsCompleted: number;
   contentVersion: string;
   revision: number;
   createdAt: string;

@@ -20,6 +20,8 @@ export const MAX_APPLIED_EVENTS = 1000;
 export function createDefaultSave(nowIso: string, content: GameContent): SaveV1 {
   return {
     schemaVersion: 1,
+    huntLevel: 1,
+    huntRoundsCompleted: 0,
     contentVersion: content.contentVersion,
     revision: 0,
     createdAt: nowIso,
@@ -40,9 +42,15 @@ export function createDefaultSave(nowIso: string, content: GameContent): SaveV1 
   };
 }
 
-/** 과거 스키마를 현재로 올린다. v1은 항등. 데이터를 잃지 않는 것이 원칙이다. */
+/**
+ * 과거 저장을 현재 모양으로 올린다. 데이터를 잃지 않는 것이 원칙이며 원본 객체는 바꾸지 않는다.
+ * 숨바꼭질 이전에 만든 저장에는 huntLevel·huntRoundsCompleted가 없으므로 기본값으로 채운다.
+ */
 export function migrateSave(raw: unknown): unknown {
-  return raw;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+  const r = raw as Record<string, unknown>;
+  if (r.huntLevel !== undefined && r.huntRoundsCompleted !== undefined) return raw;
+  return { ...r, huntLevel: r.huntLevel ?? 1, huntRoundsCompleted: r.huntRoundsCompleted ?? 0 };
 }
 
 type Rec = Record<string, unknown>;
@@ -71,6 +79,8 @@ export function validateSave(raw: unknown, content: GameContent): SaveV1 {
   if (s.schemaVersion !== 1) fail(`schemaVersion: 1 expected, got ${String(s.schemaVersion)}`);
   str(s.contentVersion, 'contentVersion');
   int(s.revision, 'revision', 0, Number.MAX_SAFE_INTEGER);
+  int(s.huntLevel, 'huntLevel', 1, 4);
+  int(s.huntRoundsCompleted, 'huntRoundsCompleted', 0, 1_000_000);
   str(s.createdAt, 'createdAt');
   str(s.updatedAt, 'updatedAt');
 
@@ -134,21 +144,22 @@ export function validateSave(raw: unknown, content: GameContent): SaveV1 {
   if (s.activeRun !== null) {
     const r = rec(s.activeRun, 'activeRun');
     str(r.id, 'activeRun.id');
-    oneOf(r.kind, 'activeRun.kind', ['story', 'free', 'replay'] as const);
+    const kind = oneOf(r.kind, 'activeRun.kind', ['story', 'free', 'replay', 'hunt'] as const);
     if (r.episodeId !== undefined && !episodeIds.has(id(r.episodeId, 'activeRun.episodeId'))) fail('activeRun.episodeId: unknown episode');
     if (!worldIds.has(id(r.worldId, 'activeRun.worldId'))) fail('activeRun.worldId: unknown world');
     int(r.seed, 'activeRun.seed', 0, 0xffffffff);
     const slots = arr(r.slots, 'activeRun.slots');
-    if (slots.length !== 3) fail('activeRun.slots: length 3 expected');
+    // 이야기 모험은 정확히 3, 숨바꼭질은 1..5 (이어하기는 남은 친구만 다시 숨기므로 5 미만일 수 있다)
+    if (kind === 'hunt' ? slots.length < 1 || slots.length > 5 : slots.length !== 3) fail(`activeRun.slots: unexpected length ${slots.length} for ${kind}`);
     for (const sl of slots) {
       const x = rec(sl, 'activeRun.slots[]');
       if (!characterIds.has(id(x.characterId, 'slot.characterId'))) fail('activeRun.slots: unknown character');
       oneOf(x.miniGameId, 'slot.miniGameId', MINI_GAMES);
       id(x.variantId, 'slot.variantId');
     }
-    const done = arr(r.completedSlots, 'activeRun.completedSlots').map((n) => int(n, 'completedSlots[]', 0, 2));
+    const done = arr(r.completedSlots, 'activeRun.completedSlots').map((n) => int(n, 'completedSlots[]', 0, slots.length - 1));
     if (new Set(done).size !== done.length) fail('activeRun.completedSlots: duplicate');
-    const active = int(r.activeSlotIndex, 'activeRun.activeSlotIndex', 0, 3);
+    const active = int(r.activeSlotIndex, 'activeRun.activeSlotIndex', 0, slots.length);
     let firstOpen = 0;
     while (done.includes(firstOpen)) firstOpen++;
     if (active !== firstOpen) fail('activeRun.activeSlotIndex: must be the first unfinished slot');

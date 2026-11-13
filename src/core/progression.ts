@@ -1,4 +1,6 @@
 import { GAME_CONFIG } from './config';
+import { HUNT_COUNT } from './hunt/config';
+import type { HuntLevel } from './hunt/types';
 import { MAX_APPLIED_EVENTS } from './saveSchema';
 import { recordResult } from './difficulty';
 import { STICKER_IDS, allDecorationsOwned, decorationCandidates, petalsPerDecoration, redemptionCandidates, unlockedWorldIds } from './rewards';
@@ -41,6 +43,44 @@ export function startRun(
     },
   };
 }
+
+/** 보호자가 5마리를 숨기는 판을 시작한다. 이어하기는 못 찾은 친구만(1..5마리) 넘긴다. */
+export function startHunt(
+  save: SaveV1,
+  req: { seed: number; runId: string; nowIso: string; characterIds: readonly string[] },
+  content: GameContent,
+): SaveV1 {
+  if (save.activeRun) throw new Error('이미 진행 중인 모험이 있어요');
+  if (save.pendingReward) throw new Error('받지 않은 선물을 먼저 골라야 해요');
+  if (req.characterIds.length < 1 || req.characterIds.length > HUNT_COUNT) throw new Error(`숨길 친구는 1..${HUNT_COUNT}마리여야 해요`);
+  const slots = req.characterIds.map((id) => {
+    const ch = content.characters.find((c) => c.id === id);
+    if (!ch) throw new Error(`unknown character ${id}`);
+    return { characterId: ch.id, miniGameId: ch.defaultMiniGame, variantId: 'hunt' };
+  });
+  return {
+    ...bump(save, req.nowIso),
+    activeRun: {
+      id: req.runId,
+      kind: 'hunt',
+      worldId: content.characters.find((c) => c.id === slots[0]!.characterId)!.worldId,
+      seed: req.seed,
+      slots,
+      completedSlots: [],
+      activeSlotIndex: 0,
+      modePreference: 'ar',
+    },
+  };
+}
+
+export function setHuntLevel(save: SaveV1, level: HuntLevel, nowIso: string): SaveV1 {
+  if (!Number.isInteger(level) || level < 1 || level > 4) throw new Error(`huntLevel ${String(level)} out of range`);
+  if (save.huntLevel === level) return save;
+  return { ...bump(save, nowIso), huntLevel: level };
+}
+
+/** 몇 판마다 장식 선택이 열리는가 */
+const HUNT_ROUNDS_PER_DECORATION = 3;
 
 export function applyCatch(
   save: SaveV1,
@@ -102,9 +142,10 @@ export function applyFinish(save: SaveV1, runId: string, nowIso: string, content
   if (applied(save, eventId)) return save;
   const run = save.activeRun;
   if (!run || run.id !== runId) throw new Error(`no active run ${runId}`);
-  if (run.completedSlots.length !== GAME_CONFIG.encounterCount) throw new Error('세 친구를 모두 만나기 전에는 끝낼 수 없어요');
+  if (run.completedSlots.length !== run.slots.length) throw new Error('모든 친구를 만나기 전에는 끝낼 수 없어요');
 
   const base = { ...bump(save, nowIso), activeRun: null, appliedEventIds: withEvent(save, eventId) };
+  if (run.kind === 'hunt') return finishHunt(save, base, run, content);
   const firstStoryClear = run.kind === 'story' && run.episodeId !== undefined && !save.completedEpisodeIds.includes(run.episodeId);
 
   if (!firstStoryClear) {
@@ -124,6 +165,24 @@ export function applyFinish(save: SaveV1, runId: string, nowIso: string, content
     // 제시한 순서가 곧 '오래전에 제시한 순'이 되도록, 다시 제시하면 맨 뒤로 보낸다.
     offeredDecorationIds: [...save.offeredDecorationIds.filter((id) => !candidates.includes(id)), ...candidates],
     pendingReward: { id: `reward-${runId}`, kind: 'story-decoration', candidateIds: candidates, originatingRunId: runId },
+  };
+}
+
+/** 숨바꼭질 판 완료: 꽃잎 +1, 3판마다 장식 선택(이야기 보상과 같은 후보 규칙) */
+function finishHunt(save: SaveV1, base: SaveV1, run: NonNullable<SaveV1['activeRun']>, content: GameContent): SaveV1 {
+  const rounds = save.huntRoundsCompleted + 1;
+  const petals = allDecorationsOwned(save, content) ? Math.min(petalsPerDecoration, save.petals + 1) : Math.min(MAX_PETALS, save.petals + 1);
+  const done = { ...base, petals, huntRoundsCompleted: rounds };
+  if (rounds % HUNT_ROUNDS_PER_DECORATION !== 0) return done;
+
+  const candidates = decorationCandidates(save, run.worldId, content);
+  if (candidates.length === 0) {
+    return { ...done, pendingReward: { id: `reward-${run.id}`, kind: 'sticker', candidateIds: [...STICKER_IDS], originatingRunId: run.id } };
+  }
+  return {
+    ...done,
+    offeredDecorationIds: [...save.offeredDecorationIds.filter((id) => !candidates.includes(id)), ...candidates],
+    pendingReward: { id: `reward-${run.id}`, kind: 'story-decoration', candidateIds: candidates, originatingRunId: run.id },
   };
 }
 
@@ -167,7 +226,7 @@ export function cancelPendingReward(save: SaveV1): SaveV1 {
 /** 마지막 캐치 직후 종료된 run을 시작 시 멱등적으로 마무리하고 선물 선택을 복구한다. */
 export function recoverOnBoot(save: SaveV1, content: GameContent): SaveV1 {
   const run = save.activeRun;
-  if (run && run.completedSlots.length === GAME_CONFIG.encounterCount) return applyFinish(save, run.id, save.updatedAt, content);
+  if (run && run.completedSlots.length === run.slots.length) return applyFinish(save, run.id, save.updatedAt, content);
   return save;
 }
 
