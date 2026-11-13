@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../core/config';
+import { HUNT_GEOMETRY } from '../core/hunt/config';
 
 type V3 = [number, number, number];
 
@@ -29,6 +30,26 @@ export function evaluateHit(m: ArrayLike<number>, cameraPos: V3): HitCandidate |
   const pos: V3 = [m[12]!, m[13]!, m[14]!];
   const dist = Math.hypot(pos[0] - cameraPos[0], pos[1] - cameraPos[1], pos[2] - cameraPos[2]);
   if (dist < MIN_DIST - 1e-9 || dist > MAX_DIST + 1e-9) return null;
+  return { pos, normal, dist };
+}
+
+const HIDE_MIN_DIST_M = 0.3;
+const HIDE_MAX_DIST_M = 4;
+
+/**
+ * 숨기기용 표면 판정. 배치(evaluateHit, 0.6~1.5m, 20°)보다 넓다: 방 안 어디든 걸어 다니며 숨기므로
+ * 0.3~4m, 기울기 25° 이하의 윗면이면 된다. 숨는 높이는 검사하지 않는다(hit-test는 바닥 기준을 주지 않는다).
+ */
+export function evaluateSurface(m: ArrayLike<number>, cameraPos: V3): HitCandidate | null {
+  if (m.length < 16) return null;
+  for (let i = 0; i < 16; i++) if (!Number.isFinite(m[i]!)) return null;
+  const len = Math.hypot(m[4]!, m[5]!, m[6]!);
+  if (len === 0) return null;
+  const normal: V3 = [m[4]! / len, m[5]! / len, m[6]! / len];
+  if (normal[1] < HUNT_GEOMETRY.surfaceMinUpDot) return null;
+  const pos: V3 = [m[12]!, m[13]!, m[14]!];
+  const dist = Math.hypot(pos[0] - cameraPos[0], pos[1] - cameraPos[1], pos[2] - cameraPos[2]);
+  if (dist < HIDE_MIN_DIST_M - 1e-9 || dist > HIDE_MAX_DIST_M + 1e-9) return null;
   return { pos, normal, dist };
 }
 

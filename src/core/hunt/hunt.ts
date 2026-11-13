@@ -15,6 +15,11 @@ export interface HuntSession {
   readonly roster: readonly string[];
   /** 이어하기 때 이미 찾아 둔 이전 slot들 (상단 5칸 표시용) */
   readonly alreadyFound: readonly number[];
+  /**
+   * 이번에 숨기는 친구들이 저장된 run 안에서 갖는 slot 번호. 이어하기는 남은 친구의 원래 번호(예: [2,3,4])를 유지해야
+   * `catch:<runId>:<slot>` 저장이 엉뚱한 친구를 가리키지 않는다. 새 판은 [0..n-1].
+   */
+  readonly slotIds: readonly number[];
   readonly activeSlot: number | null;
   readonly helpLevel: Readonly<Record<number, 0 | 1 | 2>>;
   /** 멀리서 눌렀을 때 친구가 몸을 흔들며 "더 가까이"를 보여 주는 짧은 상태 */
@@ -23,15 +28,39 @@ export interface HuntSession {
 
 const NUDGE_MS = 1200;
 
-export function createHunt(level: HuntLevel, characterIds: readonly string[], alreadyFound: readonly number[] = []): HuntSession {
-  return { phase: 'HIDING', level, friends: [], roster: [...characterIds], alreadyFound: [...alreadyFound], activeSlot: null, helpLevel: {}, nudge: null };
+export function createHunt(
+  level: HuntLevel,
+  characterIds: readonly string[],
+  alreadyFound: readonly number[] = [],
+  slotIds: readonly number[] = characterIds.map((_, i) => i),
+): HuntSession {
+  if (slotIds.length !== characterIds.length) throw new Error('slotIds와 characterIds의 길이가 달라요');
+  return {
+    phase: 'HIDING',
+    level,
+    friends: [],
+    roster: [...characterIds],
+    alreadyFound: [...alreadyFound],
+    slotIds: [...slotIds],
+    activeSlot: null,
+    helpLevel: {},
+    nudge: null,
+  };
 }
 
 export function hide(s: HuntSession, pos: V3 | null): { session: HuntSession; result: HideResult } {
   if (s.phase !== 'HIDING') return { session: s, result: { ok: false, reason: 'full' } };
   const result = hideHere(s.friends, pos, s.roster);
   if (!result.ok) return { session: s, result };
-  return { session: { ...s, friends: result.friends }, result };
+  // hideHere는 목록 안의 번호(0..)를 매긴다. 저장된 run의 slot 번호로 바꿔 둔다.
+  const friends = result.friends.map((f, i) => ({ ...f, slot: s.slotIds[i]! }));
+  return { session: { ...s, friends }, result: { ok: true, friends } };
+}
+
+/** 숨기는 중 마지막 한 마리를 되돌린다. 찾는 중에는 되돌릴 수 없다 */
+export function undoHide(s: HuntSession): HuntSession {
+  if (s.phase !== 'HIDING' || s.friends.length === 0) return s;
+  return { ...s, friends: s.friends.slice(0, -1) };
 }
 
 /** 숨겨야 할 수만큼 숨겼을 때만 찾기가 시작된다 */

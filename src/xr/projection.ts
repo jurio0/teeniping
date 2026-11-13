@@ -31,6 +31,26 @@ export function projectPoint(world: [number, number, number], viewInverse: Array
   return { x: ((nx + 1) / 2) * viewport.width, y: ((1 - ny) / 2) * viewport.height, z: nz, visible: inside };
 }
 
+/**
+ * 화살표용: 월드 점의 NDC 좌표와 카메라 앞/뒤를 함께 돌려준다. 뒤쪽 점도 유한한 값으로 돌려주어
+ * (좌우·상하가 뒤집힌 값) 호출자가 "어느 쪽으로 돌아야 하는지" 계산할 수 있게 한다.
+ */
+export function projectNdc(world: [number, number, number], viewInverse: ArrayLike<number>, projection: ArrayLike<number>): { x: number; y: number; z: number; behind: boolean } {
+  const [x, y, z] = world;
+  const v = viewInverse;
+  const vx = v[0]! * x + v[4]! * y + v[8]! * z + v[12]!;
+  const vy = v[1]! * x + v[5]! * y + v[9]! * z + v[13]!;
+  const vz = v[2]! * x + v[6]! * y + v[10]! * z + v[14]!;
+  const p = projection;
+  const cx = p[0]! * vx + p[4]! * vy + p[8]! * vz + p[12]!;
+  const cy = p[1]! * vx + p[5]! * vy + p[9]! * vz + p[13]!;
+  const cz = p[2]! * vx + p[6]! * vy + p[10]! * vz + p[14]!;
+  const cw = p[3]! * vx + p[7]! * vy + p[11]! * vz + p[15]!;
+  const behind = !(cw > 0);
+  const w = Math.abs(cw) < 1e-9 ? 1e-9 : Math.abs(cw);
+  return { x: cx / w, y: cy / w, z: cz / w, behind };
+}
+
 /** 월드 물체의 투영 bounds를 최소 64×64px로 확장(중심 유지)해 탭 검사에 쓴다 */
 export function expandToMinTouch(r: ScreenRect, minPx: number = GAME_CONFIG.minTouchPx): ScreenRect {
   const w = Math.max(r.w, minPx);

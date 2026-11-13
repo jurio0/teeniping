@@ -240,3 +240,65 @@ describe('TrackingMonitor', () => {
     expect(events).toEqual(['lost']);
   });
 });
+
+import { evaluateSurface } from '../../src/xr/placement';
+import { projectNdc } from '../../src/xr/projection';
+
+describe('evaluateSurface (숨기기용 표면: 0.3~4m, 기울기 25° 이하)', () => {
+  const cam: [number, number, number] = [0, 1.2, 0];
+  test('윗면은 통과하고 위치·거리를 돌려준다', () => {
+    const h = evaluateSurface(hitMatrix([0, 0, -2]), cam)!;
+    expect(h.pos).toEqual([0, 0, -2]);
+    expect(h.dist).toBeCloseTo(Math.hypot(1.2, 2), 5);
+  });
+  test('기울기 24°는 통과, 26°는 거부 (cos25° 기준)', () => {
+    expect(evaluateSurface(hitMatrix([0, 0, -2], 24), cam)).not.toBeNull();
+    expect(evaluateSurface(hitMatrix([0, 0, -2], 26), cam)).toBeNull();
+  });
+  test('벽·천장 쪽은 거부', () => {
+    expect(evaluateSurface(hitMatrix([0, 1, -2], 90), cam)).toBeNull();
+    expect(evaluateSurface(hitMatrix([0, 1, -2], 180), cam)).toBeNull();
+  });
+  test('거리 0.3m 미만·4m 초과는 거부, 경계는 통과 (배치용 0.6~1.5m보다 넓다)', () => {
+    const c0: [number, number, number] = [0, 0, 0];
+    expect(evaluateSurface(hitMatrix([0.29, 0, 0]), c0)).toBeNull();
+    expect(evaluateSurface(hitMatrix([0.3, 0, 0]), c0)).not.toBeNull();
+    expect(evaluateSurface(hitMatrix([4.0, 0, 0]), c0)).not.toBeNull();
+    expect(evaluateSurface(hitMatrix([4.01, 0, 0]), c0)).toBeNull();
+    expect(evaluateSurface(hitMatrix([3, 0, 0]), c0)).not.toBeNull(); // 배치용 evaluateHit은 거부하는 거리
+    expect(evaluateHit(hitMatrix([3, 0, 0]), c0)).toBeNull();
+  });
+  test('NaN·짧은 행렬은 거부', () => {
+    const m = hitMatrix([0, 0, -2]);
+    m[12] = NaN;
+    expect(evaluateSurface(m, cam)).toBeNull();
+    expect(evaluateSurface([1, 0, 0], cam)).toBeNull();
+  });
+});
+
+describe('projectNdc (화살표용: 앞뒤와 NDC를 함께 돌려준다)', () => {
+  const f = 1, near = 0.01, far = 100;
+  const proj = [f, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0];
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  test('정면 점은 ndc (0,0), behind=false', () => {
+    const p = projectNdc([0, 0, -3], I, proj);
+    expect(p.behind).toBe(false);
+    expect(p.x).toBeCloseTo(0, 6);
+    expect(p.y).toBeCloseTo(0, 6);
+  });
+  test('오른쪽 위는 x>0, y>0', () => {
+    const p = projectNdc([1, 1, -2], I, proj);
+    expect(p.x).toBeCloseTo(0.5, 6);
+    expect(p.y).toBeCloseTo(0.5, 6);
+  });
+  test('카메라 뒤는 behind=true이고 유한한 값', () => {
+    const p = projectNdc([1, 0, 3], I, proj);
+    expect(p.behind).toBe(true);
+    expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)).toBe(true);
+  });
+  test('시야 밖(옆)도 behind=false로 NDC 범위를 넘는다', () => {
+    const p = projectNdc([10, 0, -2], I, proj);
+    expect(p.behind).toBe(false);
+    expect(p.x).toBeGreaterThan(1);
+  });
+});

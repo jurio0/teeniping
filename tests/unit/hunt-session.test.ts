@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createHunt, finishEncounter, help, hide, startSeeking, tapFriend, tick, type HuntSession } from '../../src/core/hunt/hunt';
+import { createHunt, finishEncounter, help, hide, startSeeking, tapFriend, tick, undoHide, type HuntSession } from '../../src/core/hunt/hunt';
 
 const IDS = ['a', 'b', 'c', 'd', 'e'];
 const at = (x: number): [number, number, number] => [x, 0, 0];
@@ -215,5 +215,50 @@ describe('이어하기: 이미 찾은 친구로 시작', () => {
     let s = startSeeking(hidden(1, ['c', 'd', 'e']));
     for (const slot of [0, 1, 2]) s = finishEncounter(tapFriend(s, slot, 1).session);
     expect(s.phase).toBe('DONE');
+  });
+});
+
+describe('slotIds: 이어하기에서 원래 run의 slot 번호를 유지한다', () => {
+  test('남은 친구가 run의 2,3,4번 슬롯이면 숨긴 친구의 slot도 2,3,4다', () => {
+    let s = createHunt(1, ['c', 'd', 'e'], [0, 1], [2, 3, 4]);
+    for (let i = 0; i < 3; i++) s = hide(s, [i * 1.0, 0, 0]).session;
+    expect(s.friends.map((f) => [f.slot, f.characterId])).toEqual([[2, 'c'], [3, 'd'], [4, 'e']]);
+  });
+  test('slot 3을 눌러 찾고 끝내면 그 친구만 found가 된다', () => {
+    let s = createHunt(1, ['c', 'd', 'e'], [0, 1], [2, 3, 4]);
+    for (let i = 0; i < 3; i++) s = hide(s, [i * 1.0, 0, 0]).session;
+    s = startSeeking(s);
+    const r = tapFriend(s, 3, 1);
+    expect(r.feedback).toBe('found');
+    s = finishEncounter(r.session);
+    expect(s.friends.filter((f) => f.found).map((f) => f.slot)).toEqual([3]);
+    expect(s.phase).toBe('SEEKING');
+  });
+  test('이어하기에서 원래 번호가 아닌 slot(0,1)은 눌러도 없는 친구다', () => {
+    let s = createHunt(1, ['c', 'd', 'e'], [0, 1], [2, 3, 4]);
+    for (let i = 0; i < 3; i++) s = hide(s, [i * 1.0, 0, 0]).session;
+    s = startSeeking(s);
+    expect(tapFriend(s, 0, 1).session).toBe(s);
+  });
+  test('slotIds를 생략하면 0..n-1이다', () => {
+    expect(createHunt(1, ['a', 'b']).slotIds).toEqual([0, 1]);
+  });
+  test('slotIds 길이가 친구 수와 다르면 던진다', () => {
+    expect(() => createHunt(1, ['a', 'b'], [], [0])).toThrow();
+  });
+});
+
+describe('undoHide', () => {
+  test('숨기는 중에는 마지막 한 마리를 되돌린다', () => {
+    let s = createHunt(1, IDS);
+    s = hide(s, at(0)).session;
+    s = hide(s, at(1)).session;
+    expect(undoHide(s).friends).toHaveLength(1);
+  });
+  test('빈 목록·찾는 중에는 변화 없음', () => {
+    const e = createHunt(1, IDS);
+    expect(undoHide(e)).toBe(e);
+    const k = seeking();
+    expect(undoHide(k)).toBe(k);
   });
 });
