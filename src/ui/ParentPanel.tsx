@@ -157,6 +157,11 @@ export function ParentPanel({ onClose }: { onClose: () => void }) {
           <p>WebXR 지원: {hasXr ? '있음' : '없음'}</p>
           <p>AR: {REASONS[ui.arSupport.reason] ?? ui.arSupport.reason}</p>
           <p>저장: {ui.persistent ? '영구 저장' : '임시(메모리)'}</p>
+          {ui.huntFailure && (
+            <p data-testid="hunt-failure" style={{ background: 'var(--yellow)', borderRadius: 12, padding: '8px 10px' }}>
+              마지막 시작 실패: [{ui.huntFailure.stage}] {ui.huntFailure.name}: {ui.huntFailure.message}
+            </p>
+          )}
           <p className="sub" style={{ textAlign: 'left' }}>API 오류만으로 ARCore 설치 여부를 확정할 수 없어요.</p>
         </div>
 

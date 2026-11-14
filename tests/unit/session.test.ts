@@ -37,7 +37,7 @@ function setup(opts: Parameters<typeof fakeSession>[0] = {}, rendererOver?: (r: 
   rendererOver?.(renderer);
   const overlayRoot = document.createElement('div');
   const onEnd = vi.fn();
-  const ctl = new ARSessionController({ xr, renderer, overlayRoot, onEnd });
+  const ctl = new ARSessionController({ xr, createRenderer: () => renderer, overlayRoot, onEnd });
   return { s, xr, renderer, overlayRoot, onEnd, ctl };
 }
 
@@ -102,7 +102,7 @@ describe('ARSessionController.start', () => {
     const s = fakeSession();
     let calls = 0;
     const xr = { requestSession: vi.fn(async () => { if (calls++ === 0) throw new DOMException('denied', 'NotAllowedError'); return s.session; }) } as unknown as XRSystemLike;
-    const ctl = new ARSessionController({ xr, renderer: fakeRenderer(), overlayRoot: document.createElement('div'), onEnd: vi.fn() });
+    const ctl = new ARSessionController({ xr, createRenderer: () => fakeRenderer(), overlayRoot: document.createElement('div'), onEnd: vi.fn() });
     await expect(ctl.start()).rejects.toThrow();
     await expect(ctl.start()).resolves.toBeDefined(); // 다시 시도할 수 있다
   });
@@ -112,14 +112,14 @@ describe('requestSession이 거부되면(권한 거부) 호출자가 만든 자�
   test('세션을 얻지 못한 시작 실패에서도 onEnd가 정확히 1번 호출된다', async () => {
     const xr = { requestSession: vi.fn(async () => { throw new DOMException('denied', 'NotAllowedError'); }) } as unknown as XRSystemLike;
     const onEnd = vi.fn();
-    const ctl = new ARSessionController({ xr, renderer: fakeRenderer(), overlayRoot: document.createElement('div'), onEnd });
+    const ctl = new ARSessionController({ xr, createRenderer: () => fakeRenderer(), overlayRoot: document.createElement('div'), onEnd });
     await expect(ctl.start()).rejects.toThrow();
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
   test('거부를 10번 반복해도 매번 정리된다 (자원이 누적되지 않는다)', async () => {
     const xr = { requestSession: vi.fn(async () => { throw new DOMException('denied', 'NotAllowedError'); }) } as unknown as XRSystemLike;
     const onEnd = vi.fn();
-    const ctl = new ARSessionController({ xr, renderer: fakeRenderer(), overlayRoot: document.createElement('div'), onEnd });
+    const ctl = new ARSessionController({ xr, createRenderer: () => fakeRenderer(), overlayRoot: document.createElement('div'), onEnd });
     for (let i = 0; i < 10; i++) await expect(ctl.start()).rejects.toThrow();
     expect(onEnd).toHaveBeenCalledTimes(10);
   });
@@ -174,7 +174,7 @@ describe('정리는 멱등적이고 한 번만 실행된다', () => {
     const queue = [s1, s2];
     const xr = { requestSession: vi.fn(async () => queue.shift()!.session) } as unknown as XRSystemLike;
     const onEnd = vi.fn();
-    const ctl = new ARSessionController({ xr, renderer: fakeRenderer(), overlayRoot: document.createElement('div'), onEnd });
+    const ctl = new ARSessionController({ xr, createRenderer: () => fakeRenderer(), overlayRoot: document.createElement('div'), onEnd });
     await ctl.start();
     await ctl.end();
     await ctl.start();
@@ -189,7 +189,7 @@ describe('정리는 멱등적이고 한 번만 실행된다', () => {
     const sessions = Array.from({ length: 10 }, () => fakeSession());
     const xr = { requestSession: vi.fn(async () => sessions.shift()!.session) } as unknown as XRSystemLike;
     const all = [...sessions];
-    const ctl = new ARSessionController({ xr, renderer: fakeRenderer(), overlayRoot: document.createElement('div'), onEnd: vi.fn() });
+    const ctl = new ARSessionController({ xr, createRenderer: () => fakeRenderer(), overlayRoot: document.createElement('div'), onEnd: vi.fn() });
     for (let i = 0; i < 10; i++) {
       await ctl.start();
       await ctl.end();
@@ -198,5 +198,55 @@ describe('정리는 멱등적이고 한 번만 실행된다', () => {
       expect(s.listenerCount('end')).toBe(0);
       expect(s.cancel).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe('렌더러(WebGL 컨텍스트)는 requestSession 이후에만 만든다 (사용자 제스처와 폰에서 WebGL 생성 실패 대응)', () => {
+  function ordered() {
+    const order: string[] = [];
+    const s = fakeSession();
+    const xr: XRSystemLike = { requestSession: vi.fn(async () => (order.push('requestSession'), s.session)) } as unknown as XRSystemLike;
+    const renderer = fakeRenderer();
+    const createRenderer = vi.fn(() => (order.push('createRenderer'), renderer));
+    const onEnd = vi.fn();
+    const ctl = new ARSessionController({ xr, createRenderer, overlayRoot: document.createElement('div'), onEnd });
+    return { order, ctl, createRenderer, onEnd, renderer, s };
+  }
+  test('requestSession → createRenderer 순서다', async () => {
+    const { order, ctl } = ordered();
+    await ctl.start();
+    expect(order).toEqual(['requestSession', 'createRenderer']);
+  });
+  test('requestSession이 동기적으로 먼저 호출된다 (렌더러 생성을 기다리지 않는다)', async () => {
+    const { order, ctl } = ordered();
+    const p = ctl.start();
+    expect(order).toEqual(['requestSession']); // start를 부른 같은 호출 스택에서 이미 요청했다
+    await p;
+  });
+  test('세션 요청이 거부되면 렌더러는 아예 만들지 않는다 (WebGL 컨텍스트를 낭비하지 않는다)', async () => {
+    const xr = { requestSession: vi.fn(async () => { throw new DOMException('denied', 'NotAllowedError'); }) } as unknown as XRSystemLike;
+    const createRenderer = vi.fn(() => fakeRenderer());
+    const onEnd = vi.fn();
+    const ctl = new ARSessionController({ xr, createRenderer, overlayRoot: document.createElement('div'), onEnd });
+    await expect(ctl.start()).rejects.toThrow();
+    expect(createRenderer).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+  test('렌더러 생성이 실패하면(WebGL 컨텍스트 오류) 세션을 닫고 정리한 뒤 reject한다', async () => {
+    const s = fakeSession();
+    const xr = { requestSession: vi.fn(async () => s.session) } as unknown as XRSystemLike;
+    const onEnd = vi.fn();
+    const ctl = new ARSessionController({
+      xr,
+      createRenderer: () => {
+        throw new Error('THREE.WebGLRenderer: Error creating WebGL context.');
+      },
+      overlayRoot: document.createElement('div'),
+      onEnd,
+    });
+    await expect(ctl.start()).rejects.toThrow(/WebGL/);
+    expect(s.session.end).toHaveBeenCalledTimes(1);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(ctl.active).toBe(false);
   });
 });

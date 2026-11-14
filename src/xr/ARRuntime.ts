@@ -125,60 +125,73 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
     if (document.hidden) emit({ type: 'tracking-lost' });
   }
 
+  function preloadModules(): Promise<void> {
+    if (loaded) return Promise.resolve();
+    loading ??= Promise.all([import('three'), import('./XRScene')]).then(([THREE, mod]) => {
+      loaded = { THREE, XRSceneCtor: mod.XRScene };
+    });
+    return loading;
+  }
+
   return {
     support: (): Promise<ARSupport> => detectARSupport({ isSecureContext: env.isSecureContext, xr: env.xr }),
 
-    preload(): Promise<void> {
-      if (loaded) return Promise.resolve();
-      loading ??= Promise.all([import('three'), import('./XRScene')]).then(([THREE, mod]) => {
-        loaded = { THREE, XRSceneCtor: mod.XRScene };
-      });
-      return loading;
-    },
+    preload: preloadModules,
 
     async start(overlayRoot: HTMLElement): Promise<ScenePort> {
-      // 사용자 제스처를 잃지 않도록 requestSession 앞에 비동기 로딩을 두지 않는다.
-      if (!loaded) throw new Error('preload() must finish before start()');
+      // 사용자 제스처를 잃지 않도록 requestSession 앞에는 비동기 로딩도, 무거운 초기화도 두지 않는다.
+      // 그래서 renderer/장면은 *세션을 받은 뒤에* 만들고, 여기서는 모듈이 준비됐는지만 확인한다.
+      if (!loaded) {
+        // 부팅 때 미리 읽어 두지만, 아직 끝나지 않았다면 여기서 기다린다. 이 await는 requestSession 앞에 있으므로
+        // 제스처를 잃을 위험이 있다 — 그래서 부팅 때의 preload가 실패하면 보호자 화면에 사유가 남게 한다.
+        await preloadModules();
+      }
       if (!env.xr?.requestSession) throw new Error('WebXR unavailable');
-      const { THREE, XRSceneCtor } = loaded;
+      const { THREE, XRSceneCtor } = loaded!;
 
-      canvas = document.createElement('canvas');
-      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0';
-      overlayRoot.prepend(canvas);
-      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, xrCompatible: true } as never);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-      renderer.xr.enabled = true;
-
-      // 중복 XR select 입력 방지: 모든 입력은 overlay의 Pointer Events 한 경로로만 받는다
+      // 세션을 만들 때 쓸 렌더러는 아직 없으므로, ARSessionController가 세션을 연 직후 setup을 호출한다.
       const stopSelect = (e: Event): void => e.preventDefault();
-      overlayRoot.addEventListener('beforexrselect', stopSelect);
-      document.addEventListener('visibilitychange', pauseIfHidden);
-      overlayCleanup = () => {
-        overlayRoot.removeEventListener('beforexrselect', stopSelect);
-        document.removeEventListener('visibilitychange', pauseIfHidden);
-      };
+      let created = false;
+      const setup = (): RendererLike => {
+        canvas = document.createElement('canvas');
+        canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0';
+        overlayRoot.prepend(canvas);
+        renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, xrCompatible: true } as never);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.xr.enabled = true;
 
-      scene = new XRSceneCtor(THREE, renderer);
-      scene.mount(overlayRoot);
-      const texLoader = new THREE.TextureLoader();
-      hunt = new HuntRenderer(THREE, scene.render(), async (url) => {
-        const hit = textureCache.get(url);
-        if (hit) return hit;
-        const tex = await texLoader.loadAsync(url);
-        textureCache.set(url, tex);
-        return tex;
-      });
-      monitor = new TrackingMonitor((e) => {
-        emit({ type: e === 'lost' ? 'tracking-lost' : e === 'recovered' ? 'tracking-recovered' : e === 'fallback-offer' ? 'fallback-offer' : 'discontinuity' });
-      });
-      flow = new PlacementFlow((e) => emit({ type: e }));
+        // 중복 XR select 입력 방지: 모든 입력은 overlay의 Pointer Events 한 경로로만 받는다
+        overlayRoot.addEventListener('beforexrselect', stopSelect);
+        document.addEventListener('visibilitychange', pauseIfHidden);
+        overlayCleanup = () => {
+          overlayRoot.removeEventListener('beforexrselect', stopSelect);
+          document.removeEventListener('visibilitychange', pauseIfHidden);
+        };
+
+        scene = new XRSceneCtor(THREE, renderer);
+        scene.mount(overlayRoot);
+        const texLoader = new THREE.TextureLoader();
+        hunt = new HuntRenderer(THREE, scene.render(), async (url) => {
+          const hit = textureCache.get(url);
+          if (hit) return hit;
+          const tex = await texLoader.loadAsync(url);
+          textureCache.set(url, tex);
+          return tex;
+        });
+        monitor = new TrackingMonitor((e) => {
+          emit({ type: e === 'lost' ? 'tracking-lost' : e === 'recovered' ? 'tracking-recovered' : e === 'fallback-offer' ? 'fallback-offer' : 'discontinuity' });
+        });
+        flow = new PlacementFlow((e) => emit({ type: e }));
+        created = true;
+        return renderer as unknown as RendererLike;
+      };
 
       controller = new ARSessionController({
         xr: env.xr as XRSystemLike,
-        renderer: renderer as unknown as RendererLike,
+        createRenderer: setup,
         overlayRoot,
         onEnd: () => {
-          overlayCleanup?.();
+          if (created) overlayCleanup?.();
           overlayCleanup = null;
           hunt?.dispose();
           hunt = null;
@@ -197,6 +210,7 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
           flow = null;
           monitor = null;
           lastFrameMs = 0;
+          created = false;
           if (!ending && started) emit({ type: 'ended' }); // 시작된 뒤 사용자 종료가 아닌 종료(OS 등)만 알린다
           started = false;
         },
@@ -206,10 +220,10 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
       const res = await controller.start();
       hitSource = res.hitSource;
       localSpace = res.localSpace;
-      flow.begin(performance.now());
-      renderer.setAnimationLoop(onFrame as XRFrameRequestCallback);
+      flow!.begin(performance.now());
+      renderer!.setAnimationLoop(onFrame as XRFrameRequestCallback);
       started = true;
-      return scene;
+      return scene!;
     },
 
     confirmPlacement(): boolean {

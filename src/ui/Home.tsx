@@ -62,6 +62,15 @@ export function Home({ onParent }: { onParent: () => void }) {
     if (controller.getState().huntStartFailed) setStep('unavailable');
   }
 
+  // 누른 직후 눈에 보이는 반응: AR을 여는 동안 안내를 보여 주고 버튼을 없앤다
+  if (ui.huntStarting) {
+    return (
+      <div className="screen center" data-testid="ar-opening" role="status">
+        <h1 className="title">AR을 여는 중이에요</h1>
+        <p className="instruction">카메라 사용을 물어보면 허용해 주세요</p>
+      </div>
+    );
+  }
   if (step === 'unavailable' || ui.huntStartFailed) {
     return <ArRequired retry={ui.arSupport.supported} onRetry={() => void begin()} />;
   }

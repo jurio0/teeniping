@@ -67,6 +67,16 @@ export interface UiState {
   hunt: HuntUiView | null;
   /** 사냥 시작(AR 세션) 실패 직후 true. 홈이 "AR이 되는 기기에서…" 안내를 보여 준다 */
   huntStartFailed: boolean;
+  /** 마지막 시작 실패의 사유. 아이 화면에는 보이지 않고 보호자 설정의 '기기 상태'에서만 보인다 */
+  huntFailure: HuntFailure | null;
+  /** AR 세션을 여는 중. 누른 직후 눈에 보이는 반응과 중복 클릭 방지에 쓴다 */
+  huntStarting: boolean;
+}
+
+export interface HuntFailure {
+  stage: 'unsupported' | 'ar-start' | 'save';
+  name: string;
+  message: string;
 }
 
 const NO_AR: ARSupport = { supported: false, reason: 'no-webxr' };
@@ -104,6 +114,8 @@ export class GameController {
   private huntOfferRehide = false;
   private huntBlockers: ScreenRect[] = [];
   private huntStartFailed = false;
+  private huntFailure: HuntFailure | null = null;
+  private huntStarting = false;
   private huntEncounterStage: 'request' | 'capture' | null = null;
   private huntSlot: number | null = null;
 
@@ -144,6 +156,8 @@ export class GameController {
       scene: this.scene,
       hunt: this.huntUi(),
       huntStartFailed: this.huntStartFailed,
+      huntFailure: this.huntFailure,
+      huntStarting: this.huntStarting,
     };
     return this.cached;
   }
@@ -192,6 +206,9 @@ export class GameController {
     }
     this.d.audio.setSettings(this.save.settings);
     this.arSupport = this.d.ar ? await this.d.ar.support().catch(() => NO_AR) : NO_AR;
+    // AR 모듈(three 등)을 홈이 뜨기 전에 미리 읽어 둔다. 사용자가 누른 직후 requestSession을 바로 부르려면
+    // 그 앞에서 모듈을 기다릴 수 없기 때문이다(설계서 9.2). 지원되지 않는 기기에서는 받지 않는다.
+    if (this.arSupport.supported) void this.preloadAR();
     this.dispatch({ type: 'BOOT_OK' });
     if (this.save.pendingReward) this.dispatch({ type: 'OPEN_REWARD' });
     this.emit();
@@ -510,11 +527,12 @@ export class GameController {
    * 저장된 hunt 판이 있으면 새 판을 만들지 않고 이어서 한다: 못 찾은 친구만 다시 숨긴다.
    */
   async startHuntRound(overlayRoot: HTMLElement): Promise<void> {
+    if (this.huntStarting) return; // 연타로 세션을 여러 번 요청하지 않는다
     this.huntStartFailed = false;
+    this.huntFailure = null;
     const ar = this.d.ar;
     if (!ar || !this.arSupport.supported) {
-      this.huntStartFailed = true;
-      this.emit();
+      this.failHunt('unsupported', new Error(`AR 지원 안 됨 (${this.arSupport.reason})`));
       return;
     }
     if (this.save.pendingReward) {
@@ -527,25 +545,28 @@ export class GameController {
     // 그래서 AR 세션 요청 *앞에는* 어떤 await(저장 등)도 두지 않고, 같은 호출 스택에서 ar.start를 바로 부른다.
     // 판 저장은 세션이 열린 *뒤*에 한다. 저장이 실패하면 열어 둔 세션을 닫는다.
     const opened = ar.start(overlayRoot);
+    this.huntStarting = true;
+    this.emit();
     let scene: ScenePort;
     try {
       scene = await opened;
-    } catch {
-      this.huntStartFailed = true;
-      this.emit();
+    } catch (e) {
+      this.huntStarting = false;
+      this.failHunt('ar-start', e);
       return;
     }
 
     try {
       if (!(await this.prepareHuntRun())) {
-        await this.abortHuntStart(ar);
+        await this.abortHuntStart(ar, new Error('판을 저장하지 못했어요'));
         return;
       }
-    } catch {
-      await this.abortHuntStart(ar);
+    } catch (e) {
+      await this.abortHuntStart(ar, e);
       return;
     }
 
+    this.huntStarting = false;
     this.scene = scene;
     this.unsubAR = ar.subscribe((e) => this.onARStatus(e));
     const run = this.save.activeRun!;
@@ -582,13 +603,21 @@ export class GameController {
   }
 
   /** 세션은 열었지만 판을 저장하지 못했다. 카메라를 열어 둔 채 방치하지 않고 닫는다 */
-  private async abortHuntStart(ar: ARRuntime): Promise<void> {
+  private async abortHuntStart(ar: ARRuntime, cause: unknown): Promise<void> {
+    this.huntStarting = false;
     try {
       await ar.end();
     } catch {
       /* 이미 끝난 세션 */
     }
+    this.failHunt('save', cause);
+  }
+
+  /** 시작 실패를 기록한다. 아이 화면은 안내만 보이고, 원인은 보호자 설정에서 본다 */
+  private failHunt(stage: HuntFailure['stage'], cause: unknown): void {
+    const err = cause instanceof Error ? cause : new Error(String(cause));
     this.huntStartFailed = true;
+    this.huntFailure = { stage, name: err.name || 'Error', message: err.message || '(메시지 없음)' };
     this.emit();
   }
 

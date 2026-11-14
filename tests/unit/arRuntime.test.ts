@@ -80,12 +80,20 @@ describe('ARRuntime 로딩 경계', () => {
     expect(await rt.support()).toEqual({ supported: false, reason: 'no-webxr' });
   });
 
-  test('start()는 preload 전에 불리면 requestSession을 부르지 않고 reject', async () => {
+  test('preload를 부르지 않고 start()를 불러도 모듈을 읽은 뒤 requestSession까지 간다 (이전엔 거부해서 폰에서 시작이 항상 실패했다)', async () => {
     const { createARRuntime } = await import('../../src/xr/ARRuntime');
-    const requestSession = vi.fn();
+    const requestSession = vi.fn(async () => {
+      throw new DOMException('테스트: 세션은 열지 않는다', 'NotSupportedError');
+    });
     const rt = createARRuntime({ isSecureContext: true, xr: { isSessionSupported: async () => true, requestSession } as never });
-    await expect(rt.start(document.createElement('div'))).rejects.toThrow(/preload/i);
-    expect(requestSession).not.toHaveBeenCalled();
+    await expect(rt.start(document.createElement('div'))).rejects.toThrow(/세션은 열지 않는다/);
+    expect(requestSession).toHaveBeenCalledTimes(1);
+  });
+
+  test('WebXR이 없으면 requestSession 없이 명확한 오류로 거부', async () => {
+    const { createARRuntime } = await import('../../src/xr/ARRuntime');
+    const rt = createARRuntime({ isSecureContext: true, xr: undefined });
+    await expect(rt.start(document.createElement('div'))).rejects.toThrow(/WebXR/);
   });
 
   test('end()는 세션이 없어도 안전하고 subscribe 해제가 동작한다', async () => {

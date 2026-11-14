@@ -34,10 +34,16 @@ export class ARSessionController {
     this.cleanup();
   };
 
+  private renderer: RendererLike | null = null;
+
   constructor(
     private readonly deps: {
       xr: XRSystemLike;
-      renderer: RendererLike;
+      /**
+       * 세션을 *받은 뒤에* 렌더러(WebGL 컨텍스트)를 만든다. 사용자 클릭 직후에는 requestSession만 부르고
+       * 무거운 초기화를 앞에 두지 않기 위해서다. 만들다 실패하면 던지고, 정리는 onEnd가 한다.
+       */
+      createRenderer: () => RendererLike;
       overlayRoot: HTMLElement;
       /** cleanup이 끝날 때 정확히 한 번 호출된다 */
       onEnd: () => void;
@@ -58,7 +64,7 @@ export class ARSessionController {
     this.starting = true;
     // 이 시점부터 호출자가 만든 자원(canvas, 렌더러, 리스너)이 있다. 어느 실패 경로든 cleanup이 onEnd를 1번 부른다.
     this.cleaned = false;
-    const { xr, renderer, overlayRoot } = this.deps;
+    const { xr, overlayRoot } = this.deps;
 
     // requestSession이 resolve되기 전에는 비동기 작업을 끼워 넣지 않는다.
     const pending = xr.requestSession('immersive-ar', {
@@ -72,6 +78,8 @@ export class ARSessionController {
       this.session = session;
       session.addEventListener('end', this.onSessionEnd);
       if (!session.domOverlayState) throw new Error('overlay-unavailable');
+
+      const renderer = (this.renderer = this.deps.createRenderer());
 
       renderer.xr.enabled = true;
       renderer.xr.setReferenceSpaceType('local');
@@ -114,7 +122,9 @@ export class ARSessionController {
   private cleanup(): void {
     if (this.cleaned) return;
     this.cleaned = true;
-    const { renderer, onEnd } = this.deps;
+    const { onEnd } = this.deps;
+    const renderer = this.renderer;
+    this.renderer = null;
     try {
       this.hitSource?.cancel();
     } catch {
@@ -128,8 +138,8 @@ export class ARSessionController {
     }
     this.session = null;
     try {
-      renderer.setAnimationLoop(null);
-      renderer.xr.enabled = false;
+      renderer?.setAnimationLoop(null);
+      if (renderer) renderer.xr.enabled = false;
     } catch {
       /* 무시 */
     }
