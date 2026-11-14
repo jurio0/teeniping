@@ -741,3 +741,40 @@ describe('사용자 제스처 안에서 AR 세션을 요청한다 (설계서 9.2
     expect(m.c.getState().hunt).toBeNull();
   });
 });
+
+describe('도감: 새 판은 못 만난 친구부터 (컨트롤러 연결)', () => {
+  /** 한 판을 끝까지 찾아 저장하고, 새 판을 시작해 그 슬롯의 친구 id를 돌려준다 */
+  async function playRound(c: GameController, ar: FakeAR): Promise<string[]> {
+    await c.startHuntRound(root());
+    const ids = c.getState().save.activeRun!.slots.map((s) => s.characterId);
+    await hideAll(c, ar);
+    c.beginSeeking();
+    for (let i = 0; i < 5; i++) {
+      stand(ar, [i * 1.2, 0, -1]);
+      c.tapWorld({ x: 200, y: 200 }, c.getState().epoch);
+      for (let k = 0; k < 2; k++) c.debugSolveStep();
+      await c.flush();
+    }
+    await c.finishHunt();
+    return ids;
+  }
+  test('1판에서 만난 5마리는 2판·3판·4판에서 다시 나오지 않는다 (4판이면 19마리를 모두 만난다)', async () => {
+    const { c, ar } = await mk();
+    const seen = new Set<string>();
+    for (let round = 0; round < 3; round++) {
+      const ids = await playRound(c, ar);
+      expect(new Set(ids).size).toBe(5);
+      for (const id of ids) expect(seen.has(id)).toBe(false);
+      for (const id of ids) seen.add(id);
+      if (c.getState().app.phase === 'REWARD_CHOICE') {
+        const cand = c.getState().save.pendingReward!.candidateIds[0]!;
+        await c.pickReward(cand);
+      }
+      if (c.getState().app.phase === 'GARDEN') c.goHome();
+    }
+    expect(seen.size).toBe(15);
+    const fourth = await playRound(c, ar);
+    for (const id of content.characters.map((x) => x.id).filter((x) => !seen.has(x))) expect(fourth).toContain(id);
+    expect(fourth.filter((x) => seen.has(x))).toHaveLength(1);
+  });
+});

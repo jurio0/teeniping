@@ -592,7 +592,7 @@ export class GameController {
     const existing = this.save.activeRun;
     if (existing && existing.kind === 'hunt' && existing.completedSlots.length < existing.slots.length) return true; // 이어하기
     const roster = this.d.content.characters.map((c) => c.id);
-    const ids = pickFriendsForRound(roster, this.d.newSeed());
+    const ids = pickFriendsForRound(roster, this.d.newSeed(), [], new Set(Object.keys(this.save.friends)));
     const req = { seed: this.d.newSeed(), runId: this.d.newId(), nowIso: this.iso(), characterIds: ids };
     return this.update((cur) => {
       // 한 번의 저장은 revision을 정확히 1만 올려야 한다. 옛 이야기 판을 비우는 일은 revision을 건드리지 않고 하고,

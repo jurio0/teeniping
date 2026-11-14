@@ -34,12 +34,21 @@ export function undoLastHide(cur: readonly HiddenFriend[]): HiddenFriend[] {
 }
 
 /**
- * 한 판에 숨길 친구를 뽑는다. 이어하기(resumeFoundIds)는 이미 찾은 친구를 제외하고
- * 남은 수(5 - 찾은 수)만 뽑는다. 후보가 모자라면 던진다.
+ * 한 판에 숨길 친구를 뽑는다. 이어하기(resumeFoundIds)는 이미 찾은 친구를 제외하고 남은 수(5 - 찾은 수)만 뽑는다.
+ * 도감을 채우도록 **아직 못 만난 친구(metIds에 없는 친구)를 먼저** 뽑고, 모자라면 이미 만난 친구로 채운다.
+ * 두 무리 안의 순서는 seed로 섞는다(같은 입력 → 같은 결과). 후보 전체가 모자라면 던진다.
  */
-export function pickFriendsForRound(roster: readonly string[], seed: number, resumeFoundIds: readonly string[] = []): string[] {
+export function pickFriendsForRound(
+  roster: readonly string[],
+  seed: number,
+  resumeFoundIds: readonly string[] = [],
+  metIds: ReadonlySet<string> = new Set(),
+): string[] {
   const need = HUNT_COUNT - resumeFoundIds.length;
   const pool = roster.filter((id) => !resumeFoundIds.includes(id));
   if (pool.length < need) throw new Error(`not enough friends: need ${need}, have ${pool.length}`);
-  return seededShuffle(pool, mulberry32(seed)).slice(0, need);
+  const rng = mulberry32(seed);
+  const unmet = seededShuffle(pool.filter((id) => !metIds.has(id)), rng);
+  const met = seededShuffle(pool.filter((id) => metIds.has(id)), rng);
+  return [...unmet, ...met].slice(0, need);
 }

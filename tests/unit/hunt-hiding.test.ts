@@ -111,4 +111,50 @@ describe('pickFriendsForRound', () => {
   test('이어하기에서 후보가 모자라면 던진다', () => {
     expect(() => pickFriendsForRound(['a', 'b', 'c'], 1, ['a', 'b'])).toThrow();
   });
+
+  describe('못 만난 친구부터 (도감)', () => {
+    const roster19 = Array.from({ length: 19 }, (_, i) => `f${String(i).padStart(2, '0')}`);
+    test('아무도 안 만났으면 5마리가 모두 서로 다르고 roster 안에 있다', () => {
+      const p = pickFriendsForRound(roster19, 5, [], new Set());
+      expect(new Set(p).size).toBe(5);
+      for (const id of p) expect(roster19).toContain(id);
+    });
+    test('15마리를 만났으면 못 만난 4마리는 모두 포함되고 나머지 1마리는 만난 친구다 (Review Focus 3)', () => {
+      const met = new Set(roster19.slice(0, 15));
+      const unmet = roster19.slice(15);
+      for (let seed = 0; seed < 20; seed++) {
+        const p = pickFriendsForRound(roster19, seed, [], met);
+        expect(p).toHaveLength(5);
+        expect(new Set(p).size).toBe(5);
+        for (const u of unmet) expect(p).toContain(u);
+        expect(p.filter((x) => met.has(x))).toHaveLength(1);
+      }
+    });
+    test('못 만난 친구가 5마리 이상이면 모두 못 만난 친구 중에서 뽑는다', () => {
+      const met = new Set(roster19.slice(0, 10));
+      for (let seed = 0; seed < 20; seed++) for (const id of pickFriendsForRound(roster19, seed, [], met)) expect(met.has(id)).toBe(false);
+    });
+    test('19마리를 모두 만난 뒤에도 판이 막히지 않는다 (Review Focus 4)', () => {
+      const met = new Set(roster19);
+      const p = pickFriendsForRound(roster19, 9, [], met);
+      expect(p).toHaveLength(5);
+      expect(new Set(p).size).toBe(5);
+    });
+    test('같은 입력은 같은 결과다 (결정적)', () => {
+      const met = new Set(roster19.slice(0, 7));
+      expect(pickFriendsForRound(roster19, 4, [], met)).toEqual(pickFriendsForRound(roster19, 4, [], met));
+    });
+    test('이어하기 + 못 만난 우선: 찾은 친구는 제외하고 남은 수만, 못 만난 쪽을 먼저', () => {
+      const met = new Set(roster19.slice(0, 17));
+      const found = [roster19[0]!, roster19[1]!];
+      const p = pickFriendsForRound(roster19, 2, found, met);
+      expect(p).toHaveLength(3);
+      for (const f of found) expect(p).not.toContain(f);
+      expect(p).toContain('f17');
+      expect(p).toContain('f18');
+    });
+    test('metIds를 주지 않으면 기존 동작과 같다 (옛 호출부 호환)', () => {
+      expect(pickFriendsForRound(roster19, 3)).toEqual(pickFriendsForRound(roster19, 3, [], new Set()));
+    });
+  });
 });
