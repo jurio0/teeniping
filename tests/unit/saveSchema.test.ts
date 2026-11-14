@@ -40,7 +40,6 @@ describe('validateSave 거부', () => {
     ['친구 포인트 0', (s: any) => withFriend(s, 'hachuping', 0)],
     ['친구 포인트 7', (s: any) => withFriend(s, 'hachuping', 7)],
     ['친구 포인트 소수', (s: any) => withFriend(s, 'hachuping', 1.5)],
-    ['알 수 없는 친구 ID', (s: any) => withFriend(s, 'nobody', 1)],
     ['장식 슬롯 길이 5', (s: any) => { s.garden.decorationSlots = [null, null, null, null, null]; }],
     ['친구 슬롯 길이 4', (s: any) => { s.garden.friendSlots = [null, null, null, null]; }],
     ['친구 슬롯 중복', (s: any) => { withFriend(s); s.garden.friendSlots = ['hachuping', 'hachuping', null]; }],

@@ -163,7 +163,6 @@ describe('내보내기 / 가져오기', () => {
   });
 
   test.each([
-    ['알 수 없는 친구 ID', (s: any) => { s.friends = { nobody: { firstCaughtAt: 't', friendshipPoints: 1, unlockedAppearanceIds: [], activeAppearanceId: 'x' } }; }],
     ['<script> 문자열 ID', (s: any) => { s.ownedDecorationIds = ['<script>alert(1)</script>']; }],
     ['잘못된 스키마 버전', (s: any) => { s.schemaVersion = 2; }],
   ])('가져오기 거부: %s (현재 저장 불변)', async (_n, mutate) => {

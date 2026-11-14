@@ -44,13 +44,61 @@ export function createDefaultSave(nowIso: string, content: GameContent): SaveV1 
 
 /**
  * 과거 저장을 현재 모양으로 올린다. 데이터를 잃지 않는 것이 원칙이며 원본 객체는 바꾸지 않는다.
- * 숨바꼭질 이전에 만든 저장에는 huntLevel·huntRoundsCompleted가 없으므로 기본값으로 채운다.
+ * - 숨바꼭질 이전에 만든 저장에는 huntLevel·huntRoundsCompleted가 없으므로 기본값으로 채운다.
+ * - content가 주어지면, 지금 콘텐츠에 없는 친구(친구 id가 없거나, 가진 모습 id가 그 친구의 모습 목록에 없는 경우)를
+ *   걷어낸다. 로스터가 바뀐 뒤에 옛 저장을 열어도 "손상된 저장"으로 거부되지 않게 한다.
+ *   걷어내는 곳: friends, garden.friendSlots(해당 칸을 비움), favoriteCharacterId(null), recentEncounters,
+ *   그리고 옛 친구가 슬롯에 든 activeRun(전체를 버리고, 그 판이 낳은 pendingReward도 버린다).
+ *   꽃잎·장식·설정·단계 등 나머지는 그대로 둔다.
  */
-export function migrateSave(raw: unknown): unknown {
+export function migrateSave(raw: unknown, content?: GameContent): unknown {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
-  const r = raw as Record<string, unknown>;
-  if (r.huntLevel !== undefined && r.huntRoundsCompleted !== undefined) return raw;
-  return { ...r, huntLevel: r.huntLevel ?? 1, huntRoundsCompleted: r.huntRoundsCompleted ?? 0 };
+  let r = raw as Record<string, unknown>;
+  if (r.huntLevel === undefined || r.huntRoundsCompleted === undefined) {
+    r = { ...r, huntLevel: r.huntLevel ?? 1, huntRoundsCompleted: r.huntRoundsCompleted ?? 0 };
+  }
+  return content ? dropUnknownFriends(r, content) : r;
+}
+
+function dropUnknownFriends(r: Record<string, unknown>, content: GameContent): Record<string, unknown> {
+  const appearancesOf = new Map(content.characters.map((c) => [c.id, new Set(c.appearanceIds)] as const));
+  const known = (cid: unknown): cid is string => typeof cid === 'string' && appearancesOf.has(cid);
+  /** 지금 콘텐츠에 없는 친구인가: id가 없거나, 가진 모습이 지금 그 친구의 모습이 아니다 */
+  const isStale = (cid: string, f: unknown): boolean => {
+    const valid = appearancesOf.get(cid);
+    if (!valid) return true;
+    if (!isRec(f)) return false;
+    const own = [f.activeAppearanceId, ...(Array.isArray(f.unlockedAppearanceIds) ? f.unlockedAppearanceIds : [])];
+    return own.some((a) => typeof a === 'string' && !valid.has(a));
+  };
+
+  // 옛 친구 id 집합. 이것만 걷어내고, 콘텐츠에 있는 친구에 대한 이상한 상태(예: 소유하지 않은 친구를 정원에 배치)는
+  // 건드리지 않아 validateSave가 그대로 거부한다.
+  const stale = new Set<string>();
+  const friends: Record<string, unknown> = {};
+  if (isRec(r.friends)) {
+    for (const [cid, f] of Object.entries(r.friends)) {
+      if (isStale(cid, f)) stale.add(cid);
+      else friends[cid] = f;
+    }
+  }
+  const slotStale = (c: unknown): boolean => typeof c === 'string' && (stale.has(c) || !known(c));
+  const out: Record<string, unknown> = { ...r };
+  if (stale.size > 0) out.friends = friends;
+
+  if (isRec(r.garden) && Array.isArray(r.garden.friendSlots) && r.garden.friendSlots.some(slotStale)) {
+    out.garden = { ...r.garden, friendSlots: r.garden.friendSlots.map((f) => (slotStale(f) ? null : f)) };
+  }
+  if (slotStale(r.favoriteCharacterId)) out.favoriteCharacterId = null;
+  if (Array.isArray(r.recentEncounters) && r.recentEncounters.some((e) => isRec(e) && slotStale(e.characterId))) {
+    out.recentEncounters = r.recentEncounters.filter((e) => !(isRec(e) && slotStale(e.characterId)));
+  }
+  // 옛 친구가 든 판은 이어갈 수 없다. 그 판이 낳은 보상 대기도 함께 버린다(다른 판의 보상은 남긴다).
+  if (isRec(r.activeRun) && Array.isArray(r.activeRun.slots) && r.activeRun.slots.some((sl) => isRec(sl) && slotStale(sl.characterId))) {
+    out.activeRun = null;
+    if (isRec(r.pendingReward) && r.pendingReward.originatingRunId === r.activeRun.id) out.pendingReward = null;
+  }
+  return out;
 }
 
 type Rec = Record<string, unknown>;
@@ -75,7 +123,7 @@ const oneOf = <T extends string | number>(v: unknown, path: string, allowed: rea
   allowed.includes(v as T) ? (v as T) : fail(`${path}: one of ${allowed.join('|')} expected`);
 
 export function validateSave(raw: unknown, content: GameContent): SaveV1 {
-  const s = rec(migrateSave(raw), 'save');
+  const s = rec(migrateSave(raw, content), 'save');
   if (s.schemaVersion !== 1) fail(`schemaVersion: 1 expected, got ${String(s.schemaVersion)}`);
   str(s.contentVersion, 'contentVersion');
   int(s.revision, 'revision', 0, Number.MAX_SAFE_INTEGER);

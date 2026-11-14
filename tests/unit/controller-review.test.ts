@@ -108,15 +108,20 @@ describe('리뷰 #5 boot는 저장소 오류에도 reject하지 않는다', () =
 
 describe('리뷰 #12 가져오기·검증의 경계', () => {
   const full = (): any => JSON.parse(JSON.stringify(createDefaultSave('T', content)));
-  test("friendSlots에 'constructor' 같은 Object.prototype 키를 허용하지 않는다", () => {
+  // 로스터가 바뀌어도 옛 저장이 열리도록, 알 수 없는 친구는 거부가 아니라 읽을 때 걷어낸다(설계서 3.2).
+  // 그래도 Object.prototype 키가 친구로 *인정*되면 안 된다: 걷어낸 결과에 남아 있지 않아야 한다.
+  test("friendSlots에 'constructor' 같은 Object.prototype 키는 친구로 인정되지 않고 비워진다", () => {
     const s = full();
     s.garden.friendSlots = ['constructor', null, null];
-    expect(() => validateSave(s, content)).toThrow(SaveValidationError);
+    const out = validateSave(s, content);
+    expect(out.garden.friendSlots).toEqual([null, null, null]);
   });
-  test("friends의 키로 '__proto__'/'constructor'도 알 수 없는 친구로 거부한다", () => {
+  test("friends의 키로 '__proto__'/'constructor'는 알 수 없는 친구로 걷어낸다", () => {
     const s = full();
-    s.friends = JSON.parse('{"constructor":{"firstCaughtAt":"t","friendshipPoints":1,"unlockedAppearanceIds":[],"activeAppearanceId":"x"}}');
-    expect(() => validateSave(s, content)).toThrow(SaveValidationError);
+    s.friends = JSON.parse('{"constructor":{"firstCaughtAt":"t","friendshipPoints":1,"unlockedAppearanceIds":[],"activeAppearanceId":"x"},"__proto__":{"firstCaughtAt":"t","friendshipPoints":1,"unlockedAppearanceIds":[],"activeAppearanceId":"x"}}');
+    const out = validateSave(s, content);
+    expect(Object.keys(out.friends)).toEqual([]);
+    expect(Object.hasOwn(out.friends, 'constructor')).toBe(false);
   });
   test('activeSlotIndex가 완료되지 않은 첫 슬롯과 다르면 거부한다', () => {
     const s = full();
