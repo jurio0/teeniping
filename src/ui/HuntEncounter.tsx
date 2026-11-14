@@ -33,7 +33,7 @@ export function HuntEncounter() {
         <p className="badge">{ch?.nameKo}</p>
       </header>
 
-      <div className="hunt-portrait" data-testid="hunt-portrait">
+      <div className={`hunt-portrait${ui.save.settings.reducedMotion ? '' : ' pop-in'}`} data-testid="hunt-portrait">
         {ch && <CharacterSprite appearance={a} nameKo={ch.nameKo} heightPx={150} />}
         {ui.newFriend && (
           <span className={`new-friend-stamp${ui.save.settings.reducedMotion ? '' : ' animate'}`} data-testid="new-friend-stamp">

@@ -286,3 +286,12 @@
 .garden-preview .magic-card img { max-height: 90px; object-fit: cover; }
 .garden-preview .magic-card-name { font-size: 16px; white-space: nowrap; }
 .slot .magic-card-name, .dex-name { white-space: nowrap; }
+
+/* ───── 연출 (규칙 없음. 움직임 줄이기가 켜지면 클래스를 붙이지 않거나 렌더하지 않는다) ───── */
+.pop-in { animation: pop-in 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes pop-in { from { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } to { transform: scale(1); opacity: 1; } }
+.confetti-layer { position: absolute; inset: 0; z-index: 14; pointer-events: none; overflow: hidden; }
+.confetti { position: absolute; top: -12px; width: 10px; height: 16px; border-radius: 3px; pointer-events: none; animation: confetti-fall 1.5s ease-in both; }
+@keyframes confetti-fall { from { transform: translateY(0) rotate(0deg); opacity: 1; } to { transform: translateY(110vh) rotate(540deg); opacity: 0.9; } }
+[data-reduced-motion='true'] .pop-in, [data-reduced-motion='true'] .new-friend-stamp { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pop-in, .confetti, .new-friend-stamp.animate { animation: none; } .confetti-layer { display: none; } }

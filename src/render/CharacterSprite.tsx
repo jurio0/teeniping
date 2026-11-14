@@ -7,13 +7,16 @@ interface Props {
   nameKo: string;
   heightPx?: number;
   className?: string;
+  /** 등장 애니메이션 시작을 늦춘다(ms). 순차 등장용 */
+  delayMs?: number;
 }
 
 /**
  * 카드/도감 등 React 화면용 캐릭터 그림. 이미지가 없거나 실패해도 이름 있는 마법 카드로 대신해
  * 친구 획득을 막지 않는다. FlatScene과 같은 규칙이다.
  */
-export function CharacterSprite({ appearance, nameKo, heightPx = 160, className }: Props) {
+export function CharacterSprite({ appearance, nameKo, heightPx = 160, className, delayMs }: Props) {
+  const delay = delayMs === undefined ? undefined : { animationDelay: `${delayMs / 1000}s` };
   const [failed, setFailed] = useState(false);
   const loaded = !!appearance && !failed;
   // 투명 배경이 없는 사각 사진(뮤즈핑·디바핑 등)은 원본을 건드리지 않고 정사각 "사진 카드"로 보여 준다.
@@ -29,16 +32,16 @@ export function CharacterSprite({ appearance, nameKo, heightPx = 160, className 
     />
   ) : null;
 
-  if (loaded && !photo) return <span className={className}>{img}</span>;
+  if (loaded && !photo) return <span className={className} style={delay}>{img}</span>;
   if (photo) {
     return (
-      <span className={`photo-card ${className ?? ''}`} data-testid="photo-card" style={{ width: heightPx, height: heightPx }}>
+      <span className={`photo-card ${className ?? ''}`} data-testid="photo-card" style={{ width: heightPx, height: heightPx, ...delay }}>
         {img}
       </span>
     );
   }
   return (
-    <span className={`magic-card ${className ?? ''}`} role="img" aria-label={nameKo} data-testid="magic-card">
+    <span className={`magic-card ${className ?? ''}`} role="img" aria-label={nameKo} data-testid="magic-card" style={delay}>
       <HeartIcon className="magic-card-heart" />
       <span className="magic-card-name">{nameKo}</span>
     </span>

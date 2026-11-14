@@ -64,10 +64,17 @@ export function App() {
   }
 
   return (
-    <div className="app" ref={root} data-ar={ui.app.mode === 'ar'} data-phase={phase}>
+    <div className="app" ref={root} data-ar={ui.app.mode === 'ar'} data-phase={phase} data-reduced-motion={ui.save.settings.reducedMotion}>
       {screen}
       <StorageBanner onParent={() => setParentOpen(true)} />
       {parentOpen && <ParentPanel onClose={() => setParentOpen(false)} />}
+      {ui.celebrating && (
+        <div className="confetti-layer" data-testid="confetti" aria-hidden="true">
+          {Array.from({ length: 12 }, (_, i) => (
+            <span key={i} className="confetti" style={{ left: `${6 + i * 8}%`, animationDelay: `${(i % 4) * 0.08}s`, background: ['#f58ab5', '#ffe49a', '#8fd3b0', '#9fd8ff'][i % 4] }} />
+          ))}
+        </div>
+      )}
       {ui.caption && !['HUNT_SEEKING', 'HUNT_ENCOUNTER', 'PAUSED'].includes(phase) && (
         <div className="caption" role="status" data-testid="caption">{ui.caption}</div>
       )}

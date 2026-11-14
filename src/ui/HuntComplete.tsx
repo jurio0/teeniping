@@ -10,6 +10,7 @@ export function HuntComplete() {
   const run = ui.save.activeRun;
   const ids = [...new Set((run?.kind === 'hunt' ? run.slots : []).map((s) => s.characterId))];
   const dex = collectionProgress(content, ui.save);
+  const reduced = ui.save.settings.reducedMotion;
 
   return (
     <div className="screen" data-testid="hunt-complete">
@@ -19,10 +20,11 @@ export function HuntComplete() {
       </p>
       <div className="complete-stage">
         <div className="friends-row">
-          {ids.map((id) => {
+          {ids.map((id, i) => {
             const ch = content.characters.find((c) => c.id === id)!;
             const a = content.appearances.find((x) => x.id === (ui.save.friends[id]?.activeAppearanceId ?? ch.primaryAppearanceId)) ?? null;
-            return <CharacterSprite key={id} appearance={a} nameKo={ch.nameKo} heightPx={96} />;
+            // 5마리가 차례로 뛰어나온다(움직임 줄이기이면 지연 없이 한꺼번에)
+            return <CharacterSprite key={id} appearance={a} nameKo={ch.nameKo} heightPx={96} className={reduced ? '' : 'pop-in'} delayMs={reduced ? undefined : i * 120} />;
           })}
         </div>
       </div>

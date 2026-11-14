@@ -57,6 +57,8 @@ export interface UiState {
   notice: Notice;
   storageIssue: StorageIssue;
   newFriend: boolean;
+  /** 캐치가 확정된 직후 몇 초 동안 true. 화면이 색종이를 뿌리는 구간 (움직임 줄이기이면 항상 false) */
+  celebrating: boolean;
   lastCaughtId: string | null;
   arSupport: ARSupport;
   canResume: boolean;
@@ -81,6 +83,8 @@ export interface HuntFailure {
 }
 
 const NO_AR: ARSupport = { supported: false, reason: 'no-webxr' };
+/** 캐치 확정 뒤 색종이를 뿌리는 시간(ms). 안전·집중을 해치지 않을 만큼 짧다 */
+const CELEBRATE_MS = 1600;
 
 export class GameController {
   private app: AppState = initialAppState;
@@ -96,6 +100,7 @@ export class GameController {
   private saveFailed = false;
   private caption: string | null = null;
   private newFriend = false;
+  private celebrateLeftMs = 0;
   private lastCaughtId: string | null = null;
   private arSupport: ARSupport = NO_AR;
   private scene: ScenePort | null = null;
@@ -148,6 +153,7 @@ export class GameController {
       notice: this.notice,
       storageIssue: this.effectiveIssue(),
       newFriend: this.newFriend,
+      celebrating: this.celebrateLeftMs > 0,
       lastCaughtId: this.lastCaughtId,
       arSupport: this.arSupport,
       // 이어서 놀 수 있는 것은 숨바꼭질 판뿐이다. 예전 '이야기 모험' 진행은 이어하지 않는다(숨바꼭질을 시작하면 정리된다).
@@ -793,6 +799,7 @@ export class GameController {
     this.d.ar?.showFootprints(null);
     this.d.audio.sfx('catch');
     void this.d.audio.playCue(this.newFriend ? 'new-friend' : 'again');
+    this.celebrateLeftMs = this.save.settings.reducedMotion ? 0 : CELEBRATE_MS;
     this.plan = null;
     this.mini = null;
     this.capture = null;
@@ -840,7 +847,13 @@ export class GameController {
   // ───────── 시간 ─────────
   /** 프레임 루프에서 호출. wallDtMs는 실제 경과 시간이며 여기서 clamp한다. */
   tick(wallDtMs: number): void {
-    this.tickHunt(clampDt(wallDtMs));
+    const dt = clampDt(wallDtMs);
+    if (this.celebrateLeftMs > 0) {
+      const was = this.celebrateLeftMs;
+      this.celebrateLeftMs = Math.max(0, was - dt);
+      if (this.celebrateLeftMs === 0) this.emit(); // 색종이를 걷는다
+    }
+    this.tickHunt(dt);
   }
 
   /**

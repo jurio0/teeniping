@@ -98,6 +98,7 @@ test('숨바꼭질 모든 화면에서 버튼이 잘리거나 자막이 가리�
     await page.waitForSelector('[data-testid="hunt-hud"], [data-testid="hunt-complete"]');
     if (i < 4) await check(`seeking-${i + 1}`);
   }
+  await page.waitForTimeout(1300); // 등장 연출이 끝난 뒤에 잰다(크기가 커지는 도중에는 칸 경계가 어긋나 보인다)
   await check('complete');
   await page.click('[data-testid="to-garden"]');
   await page.waitForSelector('[data-testid="garden"]');
@@ -151,6 +152,7 @@ test('완료 화면에 사진 카드(뮤즈핑·디바핑)가 들어와도 5마�
   await page.waitForSelector('[data-testid="hunt-hud"]');
   for (let i = 0; i < 5; i++) await findOne(page, i);
   await page.waitForSelector('[data-testid="hunt-complete"]');
+  await page.waitForTimeout(1300); // 5마리가 차례로 뛰어나오는 연출(0.12초 간격 + 0.55초)이 끝난 뒤에 잰다
   expect(await page.locator('.friends-row .photo-card').count()).toBe(2); // 뮤즈핑·디바핑
   expect(await problems(page)).toEqual([]);
   // 상단 칸(찾은 얼굴)도 이 판에서는 보았으므로, 완료 직전 화면은 위 findOne 안에서 검사되지 않는다. 완료 화면의 5마리가 모두 보이는지 센다.
