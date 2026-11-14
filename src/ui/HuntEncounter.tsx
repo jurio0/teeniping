@@ -1,7 +1,8 @@
 import { CharacterSprite } from '../render/CharacterSprite';
 import { CUES } from '../audio/cues';
 import { useApp, useUi } from '../app/store';
-import { CapturePanel, RequestPanel } from './Encounter';
+import { RequestPanel } from './Encounter';
+import { HeartDrawPanel } from './HeartDrawPanel';
 
 /**
  * 친구를 찾은 뒤의 놀이. 친구는 월드의 숨은 자리에 그대로 서 있고(AR 장면),
@@ -42,7 +43,7 @@ export function HuntEncounter() {
 
       <div className="hud-bottom" key={ui.epoch}>
         {stage === 'request' && ui.mini !== null && <RequestPanel kind={plan.miniGameId} view={ui.mini} epoch={ui.epoch} demo={plan.demo} />}
-        {stage === 'capture' && ui.capture && <CapturePanel epoch={ui.epoch} />}
+        {stage === 'capture' && ui.capture && <HeartDrawPanel epoch={ui.epoch} />}
         <div className="row hud-help">
           <button type="button" className="btn" data-testid="listen-again" onClick={() => void audio.playCue(cue)}>
             다시 듣기

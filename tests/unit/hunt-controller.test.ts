@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { getContent } from '../../src/content';
 import { createAudioService } from '../../src/audio/AudioService';
 import { GameController, type ControllerDeps } from '../../src/app/GameController';
+import { createHeartDraw } from '../../src/core/minigames/heartDraw';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { fakeCamera, makeFakeAR, type FakeAR } from '../helpers/fakeAR';
 import type { V3 } from '../../src/core/hunt/types';
@@ -31,6 +32,12 @@ async function hideAll(c: GameController, ar: FakeAR, count = 5): Promise<void> 
   for (let i = 0; i < count; i++) hideAt(c, ar, i * 1.2, -3);
 }
 const hunt = (c: GameController) => c.getState().hunt!;
+/** 하트 점열을 따라가는 draw 입력 열 (core의 debugSolution과 같은 선) */
+const heartTrace = (): { x: number; y: number; phase: 'start' | 'move' | 'end' }[] =>
+  createHeartDraw().debugSolution().map((a) => {
+    const d = a as { x: number; y: number; phase: 'start' | 'move' | 'end' };
+    return { x: d.x, y: d.y, phase: d.phase };
+  });
 
 describe('숨바꼭질 시작과 숨기기 (Review Focus 1)', () => {
   test('startHuntRound → 숨기기 단계, 판이 저장에 생긴다', async () => {
@@ -172,11 +179,54 @@ describe('한 마리 찾기: 부탁 → 캐치 → 저장 (Review Focus 3)', () 
     expect(hunt(c).encounterStage).toBe('request');
     expect(c.getState().plan!.peekRevealed).toBe(true);
   });
-  test('부탁이 끝나면 하트 캐치 단계로 넘어간다', async () => {
+  test('부탁이 끝나면 마법 하트 그리기 단계로 넘어간다', async () => {
     const { c } = await inEncounter();
     c.debugSolveStep();
     expect(hunt(c).encounterStage).toBe('capture');
-    expect(c.getState().capture).not.toBeNull();
+    const cap = c.getState().capture!;
+    expect(cap).not.toBeNull();
+    expect(cap.covered).toHaveLength(96);
+    expect(cap.progress).toBe(0);
+    expect(cap.done).toBe(false);
+  });
+  test('하트를 따라 그리면 캐치가 저장되고 찾기로 돌아간다', async () => {
+    const { c } = await inEncounter();
+    c.debugSolveStep(); // 부탁 → 그리기
+    const epoch = c.getState().epoch;
+    for (const a of heartTrace()) c.draw(a.x, a.y, a.phase, epoch);
+    await c.flush();
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(1);
+  });
+  test('그리는 도중에는 아직 저장되지 않고 진행만 늘어난다', async () => {
+    const { c } = await inEncounter();
+    c.debugSolveStep();
+    const epoch = c.getState().epoch;
+    const half = heartTrace().slice(0, 30);
+    for (const a of half) c.draw(a.x, a.y, a.phase === 'end' ? 'move' : a.phase, epoch);
+    expect(c.getState().capture!.progress).toBeGreaterThan(0.2);
+    expect(c.getState().capture!.done).toBe(false);
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
+    expect(c.getState().app.phase).toBe('HUNT_ENCOUNTER');
+  });
+  test('도와줘를 두 번 누르면 자동으로 그려져 캐치가 확정된다 (손가락 없이)', async () => {
+    const { c } = await inEncounter();
+    c.debugSolveStep();
+    c.help();
+    expect(c.getState().capture!.helpStage).toBe(1);
+    c.help();
+    expect(c.getState().capture!.autoRunning).toBe(true);
+    for (let i = 0; i < 60; i++) c.tick(50);
+    await c.flush();
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(1);
+  });
+  test('낡은 에포크의 draw 입력은 무시된다', async () => {
+    const { c } = await inEncounter();
+    c.debugSolveStep();
+    const stale = c.getState().epoch - 1;
+    for (const a of heartTrace()) c.draw(a.x, a.y, a.phase, stale);
+    expect(c.getState().capture!.progress).toBe(0);
   });
   test('캐치가 저장된 뒤에만 찾기로 돌아간다. 친구 등록·친밀도 +1, 월드에서 사라지고 효과가 나온다', async () => {
     const { c, ar } = await inEncounter();
@@ -542,28 +592,29 @@ describe('이전된 안전 규칙: 일시정지·입력·휴식 (사냥 놀이 �
     return m;
   }
 
-  test("일시정지(hidden) 동안 press + tick이 하트 hold를 누적하지 않는다", async () => {
+  test("일시정지(hidden) 동안 draw + tick이 하트 진행을 늘리지 않는다", async () => {
     const { c } = await atCapture();
     const epoch = c.getState().epoch;
-    c.press(epoch);
-    c.tick(300);
+    const trace = heartTrace();
+    for (const a of trace.slice(0, 20)) c.draw(a.x, a.y, 'move', epoch);
     const before = c.getState().capture!.progress;
     expect(before).toBeGreaterThan(0);
     c.pause('hidden');
     c.tick(5000);
-    c.press(c.getState().epoch);
+    for (const a of trace.slice(20, 60)) c.draw(a.x, a.y, 'move', c.getState().epoch);
     c.tick(5000);
     c.resume();
     expect(c.getState().capture!.progress).toBeCloseTo(before, 5);
     expect(c.getState().app.phase).toBe('HUNT_ENCOUNTER');
   });
 
-  test('일시정지가 눌러 둔 hold를 해제한다 (돌아와도 눌린 채로 시작하지 않는다)', async () => {
+  test('일시정지 중 도와줘(자동 그리기)도 진행되지 않는다', async () => {
     const { c } = await atCapture();
-    c.press(c.getState().epoch);
+    c.help();
+    c.help();
     c.pause('hidden');
+    for (let i = 0; i < 80; i++) c.tick(50);
     c.resume();
-    c.tick(2000);
     expect(c.getState().capture!.done).toBe(false);
   });
 
@@ -571,9 +622,7 @@ describe('이전된 안전 규칙: 일시정지·입력·휴식 (사냥 놀이 �
     const { c } = await atCapture();
     const epoch = c.getState().epoch;
     c.pause('hidden');
-    c.press(epoch);
-    c.release(epoch);
-    c.act({ type: 'hold', ms: 5000 }, epoch);
+    for (const a of heartTrace()) c.draw(a.x, a.y, a.phase, epoch);
     expect(c.getState().app.phase).toBe('PAUSED');
     expect(c.getState().capture!.progress).toBe(0);
     expect(Object.keys(c.getState().save.friends)).toHaveLength(0);

@@ -109,7 +109,7 @@ test.describe('장애 시나리오', () => {
     expect(Object.keys((await state(page)).save.friends)).toHaveLength(1); // 직전 정상본(친구 1명)으로 복구
   });
 
-  test('탭이 숨겨진 동안에는 하트 hold가 진행되지 않고 즉시 일시정지한다 (Review Focus 3)', async ({ page }) => {
+  test('탭이 숨겨진 동안에는 하트 그리기가 진행되지 않고 즉시 일시정지한다 (Review Focus 3)', async ({ page }) => {
     await freshStart(page);
     await seeking(page);
     await page.evaluate(() => (window as any).__tp.fakeAr.setCamera([0, 0, -1]));
@@ -117,11 +117,15 @@ test.describe('장애 시나리오', () => {
     await page.mouse.click(vp.width / 2, vp.height / 2);
     await page.waitForSelector('[data-testid="hunt-encounter"]');
     await page.evaluate(() => (window as any).__tp.autoSolve()); // 부탁 → 캐치 단계
-    const heart = page.locator('[data-testid="capture-heart"]');
-    await heart.waitFor();
-    const box = (await heart.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const area = page.locator('[data-testid="heart-draw"]');
+    await area.waitFor();
+    const box = (await area.boundingBox())!;
+    // 하트 위쪽 가운데(0.5, 0.26)에서 시작해 오른쪽 윗봉우리를 따라 조금 그린다
+    const at = (x: number, y: number) => ({ x: box.x + x * box.width, y: box.y + y * box.height });
+    const s0 = at(0.5, 0.264);
+    await page.mouse.move(s0.x, s0.y);
     await page.mouse.down();
+    for (const [x, y] of [[0.52, 0.23], [0.56, 0.2], [0.6, 0.18]] as const) { const p = at(x, y); await page.mouse.move(p.x, p.y, { steps: 3 }); }
     await page.waitForTimeout(200);
     const before = await page.evaluate(() => (window as any).__tp.state().capture.progress);
 
@@ -138,7 +142,7 @@ test.describe('장애 시나리오', () => {
     await page.mouse.up();
     expect(await phase(page)).toBe('PAUSED'); // 돌아와도 자동 재개하지 않는다
     const progress = await page.evaluate(() => (window as any).__tp.state().capture?.progress ?? 0);
-    expect(progress).toBeLessThan(before + 0.35);
+    expect(progress).toBeLessThan(before + 0.05); // 숨겨진 동안 자동으로 늘지 않는다
     expect(Object.keys((await state(page)).save.friends)).toHaveLength(0);
   });
 

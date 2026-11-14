@@ -6,8 +6,8 @@ import { planEncounter } from '../core/encounterPlanner';
 import * as gardenOps from '../core/garden';
 import { reduce, initialAppState, type AppEvent, type AppState, type PauseReason } from '../core/gameReducer';
 import { InactivityTracker } from '../core/hints';
-import { createCapture, createMiniGame, type MiniAction, type MiniSession } from '../core/minigames';
-import type { CaptureView } from '../core/minigames/capture';
+import { createHeartDraw, createMiniGame, type MiniAction, type MiniSession } from '../core/minigames';
+import type { HeartDrawView } from '../core/minigames/heartDraw';
 import { applyCatch, applyFinish, beginPetalRedemption, cancelPendingReward, choosePendingReward, recoverOnBoot, setHuntLevel, startHunt } from '../core/progression';
 import { HUNT_COUNT } from '../core/hunt/config';
 import { createHunt, finishEncounter, help as huntHelp, hide as huntHide, startSeeking, tapFriend, tick as huntTick, undoHide, type HuntSession } from '../core/hunt/hunt';
@@ -48,7 +48,8 @@ export interface UiState {
   save: SaveV1;
   plan: EncounterPlan | null;
   mini: unknown;
-  capture: CaptureView | null;
+  /** 마법 하트 그리기 상태. 캐치 단계가 아니면 null */
+  capture: HeartDrawView | null;
   stage: StageModel | null;
   /** 단계가 바뀔 때마다 오른다. 낡은 입력을 버리는 데 쓴다 (inputEpoch) */
   epoch: number;
@@ -86,7 +87,7 @@ export class GameController {
   private save!: SaveV1;
   private plan: EncounterPlan | null = null;
   private mini: MiniSession<unknown> | null = null;
-  private capture: MiniSession<CaptureView> | null = null;
+  private capture: MiniSession<HeartDrawView> | null = null;
   private pendingCatchResult: MiniResult | null = null;
   private stageModel: StageModel | null = null;
   private epoch = 0;
@@ -374,6 +375,10 @@ export class GameController {
   }
   release(epoch: number): void {
     this.act({ type: 'release' }, epoch);
+  }
+  /** 마법 하트 그리기: 손가락 위치(하트 영역 안 0~1)를 넣는다. 에포크·일시정지·무입력 리셋은 act가 처리한다 */
+  draw(x: number, y: number, phase: 'start' | 'move' | 'end', epoch: number): void {
+    this.act({ type: 'draw', x, y, phase }, epoch);
   }
   cancelPress(): void {
     const s = this.currentSession();
@@ -767,7 +772,7 @@ export class GameController {
   /** 부탁이 끝났을 때 하트 캐치 단계로 */
   private afterHuntRequest(): void {
     this.pendingCatchResult = this.mini!.result();
-    this.capture = createCapture({ holdMs: this.plan!.captureHoldMs });
+    this.capture = createHeartDraw();
     const r = this.save.activeRun!;
     this.captureSlot = { runId: r.id, slotIndex: this.huntSlot! };
     this.huntEncounterStage = 'capture';

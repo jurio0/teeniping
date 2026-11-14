@@ -67,8 +67,10 @@ test('숨바꼭질 모든 화면에서 버튼이 잘리거나 자막이 가리�
     await page.mouse.click(vp.width / 2, vp.height / 2);
     await page.waitForSelector('[data-testid="hunt-encounter"]');
     await check(`encounter-${i}`);
-    for (let k = 0; k < 2; k++) await solve(page);
+    await solve(page); // 부탁 → 하트 그리기 단계
+    await page.waitForSelector('[data-testid="heart-draw"]');
     await check(`capture-${i}`);
+    await solve(page); // 그리기를 끝낸다
     await flush(page);
     await page.waitForSelector('[data-testid="hunt-hud"], [data-testid="hunt-complete"]');
     if (i < 4) await check(`seeking-${i + 1}`);

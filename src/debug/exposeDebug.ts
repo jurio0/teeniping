@@ -1,5 +1,7 @@
 import type { GameController } from '../app/GameController';
 import type { FakeArHandle } from './fakeArRuntime';
+import { heartPoints } from '../core/minigames/heartDraw';
+import { HEART_DRAW } from '../core/config';
 
 /**
  * 개발 서버에서만 e2e/수동 확인용 시임을 노출한다. 프로덕션 빌드에서는 호출되지 않는다.
@@ -14,5 +16,7 @@ export function exposeDebug(controller: GameController, fakeAr?: FakeArHandle): 
     flush: () => controller.flush(),
     fakeAr,
     controller,
+    /** E2E에서 실제 포인터로 하트를 그리기 위한 하트 선의 점들 (0~1) */
+    heartPoints: () => heartPoints(HEART_DRAW.samples),
   };
 }

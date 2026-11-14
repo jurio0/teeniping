@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { BloomView } from '../core/minigames/bloom';
+import type { CaptureView } from '../core/minigames/capture';
 import type { BubblesView } from '../core/minigames/bubbles';
 import type { EchoView } from '../core/minigames/echo';
 import type { GiftView } from '../core/minigames/gift';
@@ -149,10 +150,12 @@ function BloomPanel({ view, epoch, demo }: { view: BloomView; epoch: number; dem
   );
 }
 
-export function CapturePanel({ epoch }: { epoch: number }) {
+/**
+ * 하트 꾹 누르기(옛 캐치). 지금 캐치는 마법 하트 그리기(HeartDrawPanel)이고, 이 패널은 그리기가 어려운 아이를 위한
+ * 대체 입력으로 남겨 둔 것이다. 화면에는 연결되어 있지 않다. 쓰려면 `createCapture`의 뷰를 `view`로 넘긴다.
+ */
+export function CapturePanel({ epoch, view }: { epoch: number; view: CaptureView }) {
   const { controller } = useApp();
-  const ui = useUi();
-  const view = ui.capture!;
   const handlers = usePress(epoch, {
     press: (e) => controller.press(e),
     release: (e) => controller.release(e),

@@ -36,7 +36,7 @@ describe('CUES', () => {
     expect(CUES.memory).toBe('반짝이는 순서를 보고 눌러 줘.');
     expect(CUES.bloom).toBe('물방울을 꾹 눌러 줘.');
     expect(CUES.echo).toBe('친구와 같은 그림을 눌러 줘.');
-    expect(CUES.capture).toBe('하트를 눌러 친구가 되자!');
+    expect(CUES.capture).toBe('하트를 따라 그려 줘!');
     expect(CUES.success).toBe('도와줘서 고마워!');
     expect(CUES.hint).toBe('같이 해 볼까?');
     expect(CUES.pauseTracking).toBe('친구가 잘 보이게 잠깐 기다려 줘.');
