@@ -20,11 +20,13 @@ export type MiniAction =
   | { type: 'release' }
   | { type: 'cancel' }
   | { type: 'hold'; ms: number }
+  /** 마법 하트 그리기. x·y는 하트 영역 안 0~1 정규화 좌표 */
+  | { type: 'draw'; x: number; y: number; phase: 'start' | 'move' | 'end' }
   | { type: 'help' }
   | { type: 'replay' };
 
 export interface MiniSession<V> {
-  readonly kind: MiniGameId | 'peek' | 'capture';
+  readonly kind: MiniGameId | 'peek' | 'capture' | 'heart-draw';
   view(): V;
   act(a: MiniAction): void;
   /** dt는 호출자가 clampDt로 제한해서 넘긴다. */
