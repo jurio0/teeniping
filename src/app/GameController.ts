@@ -522,27 +522,14 @@ export class GameController {
       this.emit();
       return;
     }
-    let resumedExisting = false;
+
+    // ⚠ requestSession은 사용자 클릭(transient activation) 안에서 불려야 한다(설계서 9.2).
+    // 그래서 AR 세션 요청 *앞에는* 어떤 await(저장 등)도 두지 않고, 같은 호출 스택에서 ar.start를 바로 부른다.
+    // 판 저장은 세션이 열린 *뒤*에 한다. 저장이 실패하면 열어 둔 세션을 닫는다.
+    const opened = ar.start(overlayRoot);
+    let scene: ScenePort;
     try {
-      this.recoverUnfinishedRun();
-      const existing = this.save.activeRun;
-      const resume = !!existing && existing.kind === 'hunt' && existing.completedSlots.length < existing.slots.length;
-      resumedExisting = resume;
-      if (!resume && !existing) {
-        const roster = this.d.content.characters.map((c) => c.id);
-        const ids = pickFriendsForRound(roster, this.d.newSeed());
-        const req = { seed: this.d.newSeed(), runId: this.d.newId(), nowIso: this.iso(), characterIds: ids };
-        if (!(await this.update((cur) => startHunt(cur, req, this.d.content)))) return;
-      } else if (existing && existing.kind !== 'hunt') {
-        // 예전 '이야기 모험' 진행이 남아 있다. 숨바꼭질이 그것을 대체하므로 포기 처리하고 새 판을 연다.
-        // 이미 저장된 친구·친밀도·장식은 그대로 남고, 마무리되지 않은 이야기는 완료로 치지 않는다(보상 중복 없음).
-        const roster = this.d.content.characters.map((c) => c.id);
-        const ids = pickFriendsForRound(roster, this.d.newSeed());
-        const req = { seed: this.d.newSeed(), runId: this.d.newId(), nowIso: this.iso(), characterIds: ids };
-        const at = this.iso();
-        if (!(await this.update((cur) => (cur.activeRun?.id === existing.id ? { ...cur, activeRun: null, revision: cur.revision + 1, updatedAt: at } : cur)))) return;
-        if (!(await this.update((cur) => startHunt(cur, req, this.d.content)))) return;
-      }
+      scene = await opened;
     } catch {
       this.huntStartFailed = true;
       this.emit();
@@ -550,19 +537,17 @@ export class GameController {
     }
 
     try {
-      this.scene = await ar.start(overlayRoot);
-      this.unsubAR = ar.subscribe((e) => this.onARStatus(e));
-    } catch {
-      this.huntStartFailed = true;
-      // 시작하지 못했으니 방금 만든 *새* 판은 남겨 두지 않는다(재시도하면 다시 만든다).
-      // 이미 찾은 친구가 있는 이어하기 판은 그대로 둔다.
-      const created = this.save.activeRun;
-      if (created && created.kind === 'hunt' && created.completedSlots.length === 0 && !resumedExisting) {
-        await this.update((cur) => (cur.activeRun?.id === created.id ? { ...cur, activeRun: null, revision: cur.revision + 1, updatedAt: this.iso() } : cur));
+      if (!(await this.prepareHuntRun())) {
+        await this.abortHuntStart(ar);
+        return;
       }
-      this.emit();
+    } catch {
+      await this.abortHuntStart(ar);
       return;
     }
+
+    this.scene = scene;
+    this.unsubAR = ar.subscribe((e) => this.onARStatus(e));
     const run = this.save.activeRun!;
     this.huntSession = sessionForRun(this.save.huntLevel, run);
     this.huntMessage = null;
@@ -572,6 +557,38 @@ export class GameController {
     this.inactivity.reset();
     this.dispatch({ type: 'HUNT_START' });
     void this.d.audio.playCue('start');
+    this.emit();
+  }
+
+  /**
+   * 숨바꼭질 판을 준비한다: 이어할 hunt 판이 있으면 그대로, 없으면 새로 만든다.
+   * 예전 '이야기 모험' 진행이 남아 있으면 포기 처리하고 새 판을 연다 — 숨바꼭질이 이야기를 대체한다.
+   * 이미 저장된 친구·친밀도·장식·꽃잎은 그대로 남고, 마무리되지 않은 이야기는 완료로 치지 않는다(보상 중복 없음).
+   * @returns 판이 준비되었으면 true
+   */
+  private async prepareHuntRun(): Promise<boolean> {
+    this.recoverUnfinishedRun();
+    const existing = this.save.activeRun;
+    if (existing && existing.kind === 'hunt' && existing.completedSlots.length < existing.slots.length) return true; // 이어하기
+    const roster = this.d.content.characters.map((c) => c.id);
+    const ids = pickFriendsForRound(roster, this.d.newSeed());
+    const req = { seed: this.d.newSeed(), runId: this.d.newId(), nowIso: this.iso(), characterIds: ids };
+    return this.update((cur) => {
+      // 한 번의 저장은 revision을 정확히 1만 올려야 한다. 옛 이야기 판을 비우는 일은 revision을 건드리지 않고 하고,
+      // startHunt가 올리는 +1 하나로 합친다.
+      const base = cur.activeRun && cur.activeRun.kind !== 'hunt' ? { ...cur, activeRun: null } : cur;
+      return startHunt(base, req, this.d.content);
+    });
+  }
+
+  /** 세션은 열었지만 판을 저장하지 못했다. 카메라를 열어 둔 채 방치하지 않고 닫는다 */
+  private async abortHuntStart(ar: ARRuntime): Promise<void> {
+    try {
+      await ar.end();
+    } catch {
+      /* 이미 끝난 세션 */
+    }
+    this.huntStartFailed = true;
     this.emit();
   }
 

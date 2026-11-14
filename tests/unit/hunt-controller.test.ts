@@ -679,3 +679,62 @@ describe('이전된 안전 규칙: 겹친 저장 (사냥)', () => {
     expect(m.c.getState().save.settings.sound).toBe(false);
   });
 });
+
+describe('사용자 제스처 안에서 AR 세션을 요청한다 (설계서 9.2, 실기기에서만 드러나는 버그)', () => {
+  test('ar.start는 어떤 저장(await)보다 먼저 호출된다', async () => {
+    const order: string[] = [];
+    class Spy extends MemoryRepository {
+      async commit(next: Parameters<MemoryRepository['commit']>[0]) {
+        order.push('commit');
+        return super.commit(next);
+      }
+    }
+    const ar = makeFakeAR();
+    const origStart = ar.start;
+    ar.start = async (r) => {
+      order.push('ar.start');
+      return origStart(r);
+    };
+    const m = await mk(ar, new Spy(content));
+    order.length = 0;
+    await m.c.startHuntRound(root());
+    expect(order[0]).toBe('ar.start');
+    expect(order).toContain('commit');
+    expect(order.indexOf('ar.start')).toBeLessThan(order.indexOf('commit'));
+  });
+  test('ar.start가 호출될 때까지 await 없이 동기적으로 도달한다 (마이크로태스크 하나도 끼지 않는다)', async () => {
+    const ar = makeFakeAR();
+    let startedSynchronously = false;
+    const origStart = ar.start;
+    ar.start = (r) => {
+      startedSynchronously = true;
+      return origStart(r);
+    };
+    const m = await mk(ar);
+    const p = m.c.startHuntRound(root()); // await하지 않는다
+    expect(startedSynchronously).toBe(true); // 같은 호출 스택 안에서 이미 requestSession을 요청했다
+    await p;
+  });
+  test('AR 시작이 실패하면 저장소에 아무 판도 남기지 않는다 (애초에 저장하지 않는다)', async () => {
+    const repo = new MemoryRepository(content);
+    const m = await mk(makeFakeAR({ startRejects: true }), repo);
+    await m.c.startHuntRound(root());
+    expect(m.c.getState().huntStartFailed).toBe(true);
+    expect(m.c.getState().save.activeRun).toBeNull();
+    expect((await repo.load()).kind).toBe('empty');
+  });
+  test('세션이 열린 뒤 판 저장이 실패하면 AR 세션을 닫고 홈에 남는다 (열린 카메라를 방치하지 않는다)', async () => {
+    class FailStart extends MemoryRepository {
+      async commit(next: Parameters<MemoryRepository['commit']>[0]) {
+        if (next.activeRun) throw new Error('quota');
+        return super.commit(next);
+      }
+    }
+    const ar = makeFakeAR();
+    const m = await mk(ar, new FailStart(content));
+    await m.c.startHuntRound(root());
+    expect(ar.ended).toBe(1);
+    expect(m.c.getState().app.phase).toBe('HOME');
+    expect(m.c.getState().hunt).toBeNull();
+  });
+});
