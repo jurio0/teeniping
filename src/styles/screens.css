@@ -40,8 +40,8 @@
 .friend-name { font-size: 32px; font-weight: 800; }
 .complete-stage { min-height: 120px; padding: 12px; border-radius: var(--radius-card); background: linear-gradient(var(--mint), #e9f7ef); text-align: center; }
 .complete-stage .change { display: inline-block; margin: 4px; padding: 4px 12px; border-radius: 999px; background: var(--yellow); font-size: 16px; font-weight: 700; }
-.friends-row { display: flex; gap: 8px; justify-content: center; align-items: flex-end; }
-.friends-row img { max-height: 96px; width: auto; }
+.friends-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; justify-items: center; align-items: end; }
+.friends-row img { height: 96px !important; width: auto !important; max-width: 100%; object-fit: contain; }
 
 /* 선물 선택 */
 .reward-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -82,7 +82,7 @@
 /* 놀이 중 */
 .encounter { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 12px) calc(var(--gutter) + var(--safe-right)) calc(var(--safe-bottom) + 16px) calc(var(--gutter) + var(--safe-left)); gap: 8px; }
 .hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.hud-btn { min-width: var(--touch-min); padding: 0 16px; background: var(--hud); }
+.hud-btn { min-width: var(--touch-min); padding: 0 12px; background: var(--hud); white-space: nowrap; }
 .hud-btn svg { width: 30px; height: 30px; }
 .hud-top .progress-flowers svg { width: 30px; height: 30px; }
 .hud-instruction { background: var(--hud); border-radius: 18px; padding: 8px 14px; min-height: 52px; display: flex; align-items: center; justify-content: center; }
@@ -172,7 +172,7 @@
 .garden-view-only .slot { border-color: transparent; background: transparent; }
 
 /* 정원에서는 자막을 화면 위쪽에 둬서 보관함 버튼처럼 보이지 않게 한다 */
-[data-phase='GARDEN'] .caption { top: calc(var(--safe-top) + 6px); bottom: auto; }
+
 
 /* AR 배치 */
 .ar-placement { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 12px) calc(var(--gutter) + var(--safe-right)) calc(var(--safe-bottom) + 16px) calc(var(--gutter) + var(--safe-left)); }
@@ -196,13 +196,13 @@
 .hunt-tap-layer { position: absolute; inset: 0; z-index: 0; pointer-events: auto; touch-action: none; }
 .hunt-top, .hunt-bottom { position: relative; z-index: 2; }
 .hunt-top { align-items: center; }
-.hunt-bottom { margin-top: auto; display: flex; justify-content: center; }
+.hunt-bottom { margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 12px; }
 .hunt-bottom .btn { min-width: 160px; }
 
-.hunt-slots { display: flex; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--hud); box-shadow: var(--shadow-toy); }
-.hunt-slot { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--lavender); font-size: 20px; font-weight: 800; color: var(--pink-deep); overflow: hidden; }
+.hunt-slots { display: flex; gap: 4px; padding: 6px 8px; flex: 0 1 auto; min-width: 0; border-radius: 999px; background: var(--hud); box-shadow: var(--shadow-toy); }
+.hunt-slot { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--lavender); font-size: 20px; font-weight: 800; color: var(--pink-deep); overflow: hidden; }
 .hunt-slot.found { background: var(--yellow); }
-.hunt-slot img { height: 36px; width: auto; }
+.hunt-slot img { height: 32px; width: auto; }
 .hunt-slot .magic-card { padding: 0; background: transparent; box-shadow: none; }
 .hunt-slot .magic-card-name { display: none; }
 .hunt-slot .magic-card svg { width: 24px; height: 24px; }
@@ -216,3 +216,10 @@
 /* 찾은 뒤 놀이 */
 .hunt-portrait { flex: 0 0 auto; display: grid; place-items: center; padding: 6px; border-radius: var(--radius-card); background: rgba(255, 255, 255, 0.55); }
 .app[data-ar='true'] .hunt-encounter .hud-bottom { margin-top: auto; }
+
+/* 정원: 작은 폰(360×740)에서도 아래 버튼이 보이도록 */
+.garden-screen .reward-option { min-height: 96px; }
+.garden-screen > .row { flex-wrap: nowrap; }
+.garden-screen > .row .btn { padding: 0 12px; font-size: 19px; white-space: nowrap; }
+.garden-screen > .row .btn-primary { flex: 3; }
+.garden-screen > .row .btn:not(.btn-primary) { flex: 2; }

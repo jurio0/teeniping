@@ -37,16 +37,6 @@ export function HuntHud() {
             );
           })}
         </div>
-        <button
-          type="button"
-          className="btn hud-btn"
-          data-testid="sound"
-          aria-label={ui.save.settings.sound ? '소리 끄기' : '소리 켜기'}
-          aria-pressed={!ui.save.settings.sound}
-          onClick={() => void controller.saveSettings({ sound: !ui.save.settings.sound, voice: !ui.save.settings.sound })}
-        >
-          <SpeakerIcon muted={!ui.save.settings.sound} />
-        </button>
       </header>
 
       <HuntArrow />
@@ -61,6 +51,17 @@ export function HuntHud() {
         <button type="button" className="btn btn-soft hud-btn" data-testid="help" onClick={() => controller.requestHuntHelp()}>
           도와줘
         </button>
+        <button
+          type="button"
+          className="btn hud-btn hunt-sound"
+          data-testid="sound"
+          aria-label={ui.save.settings.sound ? '소리 끄기' : '소리 켜기'}
+          aria-pressed={!ui.save.settings.sound}
+          onClick={() => void controller.saveSettings({ sound: !ui.save.settings.sound, voice: !ui.save.settings.sound })}
+        >
+          <SpeakerIcon muted={!ui.save.settings.sound} />
+        </button>
+
       </footer>
     </div>
   );

@@ -14,6 +14,7 @@ const dbg = (page: Page) => ({
 /** 비어 있는 IndexedDB·localStorage에서 시작한다. ?fakear=1 이면 가짜 AR (데스크톱 확인용) */
 export async function freshStart(page: Page, query = 'fakear=1'): Promise<void> {
   await page.goto('/');
+  await page.waitForLoadState('networkidle');
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {

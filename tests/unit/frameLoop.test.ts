@@ -75,4 +75,54 @@ describe('frameLoop', () => {
     env.fire(1000);
     expect(env.pending()).toBe(true);
   });
+
+  test('pulse: 창 rAF가 멈춰도 XR 프레임이 시계를 굴린다', () => {
+    const env = fakeEnv();
+    const tick = vi.fn();
+    const loop = createFrameLoop({ tick, raf: env.raf, caf: env.caf, doc: env.doc });
+    loop.start();
+    loop.pulse(1000);
+    loop.pulse(1016);
+    loop.pulse(1050);
+    expect(tick.mock.calls.map((c) => c[0])).toEqual([0, 16, 34]);
+  });
+
+  test('pulse와 창 rAF가 번갈아 불려도 시간은 두 번 쌓이지 않는다 (합이 실제 경과 시간)', () => {
+    const env = fakeEnv();
+    const tick = vi.fn();
+    const loop = createFrameLoop({ tick, raf: env.raf, caf: env.caf, doc: env.doc });
+    loop.start();
+    env.fire(1000);
+    loop.pulse(1008);
+    env.fire(1016);
+    loop.pulse(1024);
+    env.fire(1032);
+    const total = tick.mock.calls.reduce((a, c) => a + c[0], 0);
+    expect(total).toBe(32);
+  });
+
+  test('pulse: 시간이 거꾸로 온 프레임은 건너뛰고 음수를 넘기지 않는다', () => {
+    const env = fakeEnv();
+    const tick = vi.fn();
+    const loop = createFrameLoop({ tick, raf: env.raf, caf: env.caf, doc: env.doc });
+    loop.start();
+    loop.pulse(1000);
+    loop.pulse(1016);
+    loop.pulse(1010);
+    loop.pulse(1032);
+    expect(tick.mock.calls.every((c) => c[0] >= 0)).toBe(true);
+    expect(tick.mock.calls.reduce((a, c) => a + c[0], 0)).toBe(32);
+  });
+
+  test('pulse: 멈춘 루프나 숨겨진 탭에서는 tick하지 않는다', () => {
+    const env = fakeEnv();
+    const tick = vi.fn();
+    const loop = createFrameLoop({ tick, raf: env.raf, caf: env.caf, doc: env.doc });
+    loop.pulse(1000);
+    expect(tick).not.toHaveBeenCalled();
+    loop.start();
+    env.doc.hidden = true;
+    loop.pulse(1016);
+    expect(tick).not.toHaveBeenCalled();
+  });
 });

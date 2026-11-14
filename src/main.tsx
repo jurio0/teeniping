@@ -50,7 +50,10 @@ async function start(): Promise<void> {
   await controller.boot();
   exposeDebug(controller, fakeAr);
   document.addEventListener('visibilitychange', () => controller.setDocumentHidden(document.hidden));
-  createFrameLoop({ tick: (dt) => controller.tick(dt), onError: (e) => console.error(e) }).start();
+  const loop = createFrameLoop({ tick: (dt) => controller.tick(dt), onError: (e) => console.error(e) });
+  loop.start();
+  // AR 세션 중에는 창의 rAF가 멈출 수 있어 XR 프레임도 같은 시계를 굴린다(경과 시간은 한 번만 쌓인다)
+  ar.onFrame?.((t) => loop.pulse(t));
 
   createRoot(rootEl).render(
     <AppContext.Provider value={{ controller, content, audio, getOverlayRoot: () => rootEl }}>

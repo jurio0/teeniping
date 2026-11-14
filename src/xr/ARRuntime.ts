@@ -28,6 +28,7 @@ interface Loaded {
 export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.isSecureContext, xr: (navigator as Navigator & { xr?: XRSystem }).xr as never }): ARRuntime {
   const listeners = new Set<(e: ARRuntimeEvent) => void>();
   const emit = (e: ARRuntimeEvent): void => listeners.forEach((l) => l(e));
+  const frameListeners = new Set<(timeMs: number) => void>();
 
   let loaded: Loaded | null = null;
   let loading: Promise<void> | null = null;
@@ -63,6 +64,7 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
     if (!frame || !scene || !localSpace || !renderer) return;
     const dt = Math.min(0.05, lastFrameMs ? (timeMs - lastFrameMs) / 1000 : 0);
     lastFrameMs = timeMs;
+    for (const l of frameListeners) l(timeMs);
 
     const pose = frame.getViewerPose(localSpace);
     if (!pose) {
@@ -240,6 +242,10 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
       flow.restart(performance.now());
     },
 
+    onFrame(cb) {
+      frameListeners.add(cb);
+      return () => void frameListeners.delete(cb);
+    },
     surfaceHit: () => surface,
     cameraState: () => camState,
     setHuntFriends(friends: readonly RenderFriend[]): void {

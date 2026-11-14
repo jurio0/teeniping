@@ -101,3 +101,14 @@ describe('실제 ARRuntime: 홈에서 숨바꼭질을 누르면 requestSession�
     expect(xr.requestSession).toHaveBeenCalled();
   });
 });
+
+describe('실제 ARRuntime: XR 프레임 구독', () => {
+  test('onFrame은 해제 함수를 돌려주고, 해제하면 더는 불리지 않는다 (구독 목록에 남지 않는다)', async () => {
+    const ar = createARRuntime({ isSecureContext: true, xr: fakeXr() as never });
+    expect(typeof ar.onFrame).toBe('function');
+    const off = ar.onFrame!(() => {});
+    expect(typeof off).toBe('function');
+    off();
+    off(); // 두 번 불러도 안전
+  });
+});

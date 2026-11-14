@@ -20,6 +20,8 @@ export interface ARRuntime {
   restartPlacement(): void;
   end(): Promise<void>;
   subscribe(cb: (e: ARRuntimeEvent) => void): () => void;
+  /** XR 세션의 프레임마다 불린다(시각은 performance.now 기준). AR 중에 창 rAF가 멈춰도 게임 시계가 흐르게 한다. 해제 함수를 돌려준다 */
+  onFrame?(cb: (timeMs: number) => void): () => void;
 
   // ───── 숨바꼭질 (설계서 6절) ─────
   /** 지금 화면 중앙이 닿은 숨길 수 있는 표면의 점. 없으면 null (분홍 고리가 보이지 않는 상태) */
