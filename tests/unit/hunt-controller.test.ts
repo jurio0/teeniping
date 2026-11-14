@@ -491,7 +491,7 @@ describe('기존 이야기 모험 진행이 남아 있는 저장 (호환, Review
     // 옛 이야기 판은 포기 처리되고 새 숨바꼭질 판이 생긴다. 이미 저장된 친구·친밀도는 그대로 남는다.
     expect(s.activeRun!.kind).toBe('hunt');
     expect(s.activeRun!.id).not.toBe('old-story');
-    expect(Object.keys(s.friends).sort()).toEqual(['chachaping', 'hachuping']);
+    expect(Object.keys(s.friends).sort()).toEqual(['hachuping', 'limeping']);
     expect(s.friends.hachuping!.friendshipPoints).toBe(1);
     expect(s.completedEpisodeIds).toEqual([]); // 마무리되지 않은 이야기는 완료로 치지 않는다 (보상 중복 없음)
     expect(s.pendingReward).toBeNull();
@@ -579,8 +579,11 @@ describe('이전된 안전 규칙: 일시정지·입력·휴식 (사냥 놀이 �
     expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
   });
 
+  // 첫 친구의 부탁이 gift(시범 1.5초가 있는 놀이)가 되도록 첫 판 시드를 고정한다 (시드 3 → sigoreuping:gift)
+  const GIFT_FIRST: Partial<ControllerDeps> = { newSeed: () => 3 };
+
   test('시범 시간은 30초 무입력에 포함되지 않는다 (시범만 보고 있어도 정지하지 않는다)', async () => {
-    const m = await mk();
+    const m = await mk(makeFakeAR(), new MemoryRepository(content), GIFT_FIRST);
     await m.c.startHuntRound(root());
     await hideAll(m.c, m.ar);
     m.c.beginSeeking();
@@ -593,7 +596,7 @@ describe('이전된 안전 규칙: 일시정지·입력·휴식 (사냥 놀이 �
   });
 
   test('시범이 끝난 뒤 30초 무입력이면 PAUSED(inactive)이고 자동 캐치/보상은 없다', async () => {
-    const m = await mk();
+    const m = await mk(makeFakeAR(), new MemoryRepository(content), GIFT_FIRST);
     await m.c.startHuntRound(root());
     await hideAll(m.c, m.ar);
     m.c.beginSeeking();

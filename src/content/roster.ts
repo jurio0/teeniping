@@ -6,17 +6,28 @@ export interface RosterSource {
   sourcePath: string;
 }
 
-/** 설계서 부록 A (w1). 경로는 manifest 상대 경로. */
+/** 7기 스테이지 친구 19마리 (설계: 2026-11-15-season7-collection-heart-draw-design.md). 경로는 manifest 상대 경로. */
 export const ROSTER_SOURCES: RosterSource[] = [
-  { appearanceId: 'hachuping-s1', characterId: 'hachuping', sourcePath: 'characters/01_1기_큐브/02_로열_티니핑/하츄핑.webp' },
-  { appearanceId: 'chachaping-main', characterId: 'chachaping', sourcePath: 'characters/01_1기_큐브/02_로열_티니핑/차차핑.webp' },
-  { appearanceId: 'baroping-main', characterId: 'baroping', sourcePath: 'characters/01_1기_큐브/02_로열_티니핑/바로핑.webp' },
-  { appearanceId: 'lalaping-main', characterId: 'lalaping', sourcePath: 'characters/01_1기_큐브/02_로열_티니핑/라라핑.webp' },
-  { appearanceId: 'bukkeuping-main', characterId: 'bukkeuping', sourcePath: 'characters/01_1기_큐브/01_일반_티니핑/부끄핑.webp' },
-  { appearanceId: 'kikiping-main', characterId: 'kikiping', sourcePath: 'characters/01_1기_큐브/01_일반_티니핑/키키핑.webp' },
+  { appearanceId: 'hachuping-s7', characterId: 'hachuping', sourcePath: 'characters/07_7기_스테이지/02_로열_티니핑/하츄핑_07.webp' },
+  { appearanceId: 'limeping-main', characterId: 'limeping', sourcePath: 'characters/07_7기_스테이지/02_로열_티니핑/라임핑.webp' },
+  { appearanceId: 'lemonping-main', characterId: 'lemonping', sourcePath: 'characters/07_7기_스테이지/02_로열_티니핑/레몬핑.webp' },
+  { appearanceId: 'cherryping-main', characterId: 'cherryping', sourcePath: 'characters/07_7기_스테이지/02_로열_티니핑/체리핑.webp' },
+  { appearanceId: 'museping-main', characterId: 'museping', sourcePath: 'characters/07_7기_스테이지/03_레전드_티니핑/뮤즈핑.webp' },
+  { appearanceId: 'divaping-main', characterId: 'divaping', sourcePath: 'characters/07_7기_스테이지/03_레전드_티니핑/디바핑.webp' },
+  { appearanceId: 'nangnangping-main', characterId: 'nangnangping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/낭낭핑.webp' },
+  { appearanceId: 'nyanyangping-main', characterId: 'nyanyangping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/냐냥핑.webp' },
+  { appearanceId: 'ppabamping-main', characterId: 'ppabamping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/빠밤핑.webp' },
+  { appearanceId: 'sigoreuping-main', characterId: 'sigoreuping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/시고르핑.webp' },
+  { appearanceId: 'ariaping-main', characterId: 'ariaping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/아리아핑.webp' },
+  { appearanceId: 'aseoping-main', characterId: 'aseoping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/아서핑.webp' },
+  { appearanceId: 'angangping-main', characterId: 'angangping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/앙앙핑.webp' },
+  { appearanceId: 'ingingping-main', characterId: 'ingingping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/잉잉핑.webp' },
+  { appearanceId: 'kodiping-main', characterId: 'kodiping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/코디핑.webp' },
+  { appearanceId: 'takaping-main', characterId: 'takaping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/타카핑.webp' },
+  { appearanceId: 'tikiping-main', characterId: 'tikiping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/티키핑.webp' },
+  { appearanceId: 'pangpangping-main', characterId: 'pangpangping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/팡팡핑.webp' },
+  { appearanceId: 'poljjakping-main', characterId: 'poljjakping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/폴짝핑.webp' },
 ];
-
-/** 하츄핑 시즌별 추가 모습은 해당 정원이 구현되는 단계 3에서 추가한다. */
 
 const BASE: MiniGameId[] = ['gift', 'bubbles', 'echo'];
 
@@ -33,12 +44,25 @@ interface RosterRow {
 }
 
 export const ROSTER_ROWS: RosterRow[] = [
-  { id: 'hachuping', nameKo: '하츄핑', worldId: 'w1', appearanceId: 'hachuping-s1', defaultMiniGame: 'gift' },
-  { id: 'chachaping', nameKo: '차차핑', worldId: 'w1', appearanceId: 'chachaping-main', defaultMiniGame: 'bloom' },
-  { id: 'baroping', nameKo: '바로핑', worldId: 'w1', appearanceId: 'baroping-main', defaultMiniGame: 'bubbles' },
-  { id: 'lalaping', nameKo: '라라핑', worldId: 'w1', appearanceId: 'lalaping-main', defaultMiniGame: 'echo' },
-  { id: 'bukkeuping', nameKo: '부끄핑', worldId: 'w1', appearanceId: 'bukkeuping-main', defaultMiniGame: 'gift' },
-  { id: 'kikiping', nameKo: '키키핑', worldId: 'w1', appearanceId: 'kikiping-main', defaultMiniGame: 'bubbles' },
+  { id: 'hachuping', nameKo: '하츄핑', worldId: 'w1', appearanceId: 'hachuping-s7', defaultMiniGame: 'gift' },
+  { id: 'limeping', nameKo: '라임핑', worldId: 'w1', appearanceId: 'limeping-main', defaultMiniGame: 'gift' },
+  { id: 'lemonping', nameKo: '레몬핑', worldId: 'w1', appearanceId: 'lemonping-main', defaultMiniGame: 'bubbles' },
+  { id: 'cherryping', nameKo: '체리핑', worldId: 'w1', appearanceId: 'cherryping-main', defaultMiniGame: 'bloom' },
+  { id: 'museping', nameKo: '뮤즈핑', worldId: 'w1', appearanceId: 'museping-main', defaultMiniGame: 'echo' },
+  { id: 'divaping', nameKo: '디바핑', worldId: 'w1', appearanceId: 'divaping-main', defaultMiniGame: 'echo' },
+  { id: 'nangnangping', nameKo: '낭낭핑', worldId: 'w1', appearanceId: 'nangnangping-main', defaultMiniGame: 'gift' },
+  { id: 'nyanyangping', nameKo: '냐냥핑', worldId: 'w1', appearanceId: 'nyanyangping-main', defaultMiniGame: 'echo' },
+  { id: 'ppabamping', nameKo: '빠밤핑', worldId: 'w1', appearanceId: 'ppabamping-main', defaultMiniGame: 'bubbles' },
+  { id: 'sigoreuping', nameKo: '시고르핑', worldId: 'w1', appearanceId: 'sigoreuping-main', defaultMiniGame: 'gift' },
+  { id: 'ariaping', nameKo: '아리아핑', worldId: 'w1', appearanceId: 'ariaping-main', defaultMiniGame: 'echo' },
+  { id: 'aseoping', nameKo: '아서핑', worldId: 'w1', appearanceId: 'aseoping-main', defaultMiniGame: 'bloom' },
+  { id: 'angangping', nameKo: '앙앙핑', worldId: 'w1', appearanceId: 'angangping-main', defaultMiniGame: 'bubbles' },
+  { id: 'ingingping', nameKo: '잉잉핑', worldId: 'w1', appearanceId: 'ingingping-main', defaultMiniGame: 'gift' },
+  { id: 'kodiping', nameKo: '코디핑', worldId: 'w1', appearanceId: 'kodiping-main', defaultMiniGame: 'bloom' },
+  { id: 'takaping', nameKo: '타카핑', worldId: 'w1', appearanceId: 'takaping-main', defaultMiniGame: 'bubbles' },
+  { id: 'tikiping', nameKo: '티키핑', worldId: 'w1', appearanceId: 'tikiping-main', defaultMiniGame: 'echo' },
+  { id: 'pangpangping', nameKo: '팡팡핑', worldId: 'w1', appearanceId: 'pangpangping-main', defaultMiniGame: 'bubbles' },
+  { id: 'poljjakping', nameKo: '폴짝핑', worldId: 'w1', appearanceId: 'poljjakping-main', defaultMiniGame: 'bloom' },
 ];
 
 export function buildCharacters(storyGamesOf: (characterId: string) => MiniGameId[]): CharacterDef[] {

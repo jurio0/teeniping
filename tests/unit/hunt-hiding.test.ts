@@ -85,7 +85,7 @@ describe('undoLastHide', () => {
 });
 
 describe('pickFriendsForRound', () => {
-  const roster = ['hachuping', 'chachaping', 'baroping', 'lalaping', 'bukkeuping', 'kikiping'];
+  const roster = ['hachuping', 'limeping', 'lemonping', 'cherryping', 'museping', 'divaping'];
   test('5개를 뽑고 모두 roster에 있으며 중복이 없다', () => {
     const p = pickFriendsForRound(roster, 7);
     expect(p).toHaveLength(5);
@@ -102,10 +102,10 @@ describe('pickFriendsForRound', () => {
     expect(() => pickFriendsForRound(['a', 'b', 'c', 'd'], 1)).toThrow();
   });
   test('이어하기: 이미 찾은 친구는 제외하고 남은 수(5-찾은 수)만 뽑는다', () => {
-    const p = pickFriendsForRound(roster, 3, ['hachuping', 'chachaping']);
+    const p = pickFriendsForRound(roster, 3, ['hachuping', 'limeping']);
     expect(p).toHaveLength(3);
     expect(p).not.toContain('hachuping');
-    expect(p).not.toContain('chachaping');
+    expect(p).not.toContain('limeping');
     expect(new Set(p).size).toBe(3);
   });
   test('이어하기에서 후보가 모자라면 던진다', () => {

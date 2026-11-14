@@ -1,5 +1,5 @@
 import type { WorldDef } from '../core/types';
 
 export const WORLDS: WorldDef[] = [
-  { id: 'w1', nameKo: '하트 꽃밭', levelCap: 1, stageChange: '작은 꽃문 완성' },
+  { id: 'w1', nameKo: '스테이지 무대', levelCap: 1, stageChange: '무대 완성' },
 ];

@@ -7,7 +7,7 @@ import type { MiniResult, SaveV1 } from '../../src/core/types';
 const content = getContent();
 const clean: MiniResult = { errors: 0, hintUsed: false, manualAssist: false, autoAssist: false };
 const fresh = (): SaveV1 => createDefaultSave('T0', content);
-const IDS5 = ['hachuping', 'chachaping', 'baroping', 'lalaping', 'bukkeuping'];
+const IDS5 = ['hachuping', 'limeping', 'lemonping', 'cherryping', 'museping'];
 const persist = (s: SaveV1): SaveV1 => JSON.parse(JSON.stringify(s));
 
 function hunt(s: SaveV1, runId: string, ids: string[] = IDS5): SaveV1 {
@@ -64,7 +64,7 @@ describe('startHunt', () => {
     expect(r.kind).toBe('hunt');
     expect(r.slots).toHaveLength(5);
     expect(r.slots.map((x) => x.characterId)).toEqual(IDS5);
-    expect(r.slots.map((x) => x.miniGameId)).toEqual(['gift', 'bloom', 'bubbles', 'echo', 'gift']);
+    expect(r.slots.map((x) => x.miniGameId)).toEqual(['gift', 'gift', 'bubbles', 'bloom', 'echo']);
     expect(r).toMatchObject({ id: 'run-1', completedSlots: [], activeSlotIndex: 0, worldId: 'w1' });
     expect(() => validateSave(s, content)).not.toThrow();
   });
@@ -78,10 +78,10 @@ describe('startHunt', () => {
   test('알 수 없는 친구나 0·6마리는 던진다', () => {
     expect(() => hunt(fresh(), 'a', ['nobody'])).toThrow();
     expect(() => hunt(fresh(), 'a', [])).toThrow();
-    expect(() => hunt(fresh(), 'a', [...IDS5, 'kikiping'])).toThrow();
+    expect(() => hunt(fresh(), 'a', [...IDS5, 'divaping'])).toThrow();
   });
   test('이어하기: 남은 3마리로 시작할 수 있다', () => {
-    const s = hunt(fresh(), 'r', ['baroping', 'lalaping', 'bukkeuping']);
+    const s = hunt(fresh(), 'r', ['lemonping', 'cherryping', 'museping']);
     expect(s.activeRun!.slots).toHaveLength(3);
     expect(() => validateSave(s, content)).not.toThrow();
   });
@@ -97,14 +97,14 @@ describe('applyCatch on hunt', () => {
   test('찾는 순서는 자유다 (slot 3을 먼저 찾아도 된다)', () => {
     const s = catchSlots(hunt(fresh(), 'r'), 'r', [3]);
     expect(s.activeRun!.completedSlots).toEqual([3]);
-    expect(s.friends.lalaping).toBeDefined();
+    expect(s.friends.cherryping).toBeDefined();
     expect(() => validateSave(s, content)).not.toThrow();
   });
   test('같은 이벤트를 다시 적용해도 입력 그대로 (Review Focus 3: 친밀도 두 번 오르지 않음)', () => {
     const once = catchSlots(hunt(fresh(), 'r'), 'r', [1]);
     const twice = applyCatch(once, { runId: 'r', slotIndex: 1, result: clean, nowIso: 'T9' }, content);
     expect(twice).toBe(once);
-    expect(twice.friends.chachaping!.friendshipPoints).toBe(1);
+    expect(twice.friends.limeping!.friendshipPoints).toBe(1);
   });
   test('slot 5는 범위 밖으로 던진다', () => {
     expect(() => catchSlots(hunt(fresh(), 'r'), 'r', [5])).toThrow();
@@ -130,7 +130,7 @@ describe('applyHuntFinish 의미: 사냥 run의 applyFinish', () => {
     expect(applyFinish(s, 'r', 'T10', content)).toBe(s);
   });
   test('이어하기로 남은 3마리만 있어도 그 3마리를 모두 찾으면 판 완료', () => {
-    const n = hunt(fresh(), 'r', ['baroping', 'lalaping', 'bukkeuping']);
+    const n = hunt(fresh(), 'r', ['lemonping', 'cherryping', 'museping']);
     const done = applyFinish(catchSlots(n, 'r', [0, 1, 2]), 'r', 'T9', content);
     expect(done.activeRun).toBeNull();
     expect(done.huntRoundsCompleted).toBe(1);
@@ -205,7 +205,7 @@ describe('스키마: kind별 슬롯 수와 복구', () => {
     expect(() => validateSave(s, content)).not.toThrow();
   });
   test('hunt에서 completedSlots가 slots 범위를 넘으면 거부 (3개짜리 run에 slot 4)', () => {
-    const s: any = persist(hunt(fresh(), 'r', ['baroping', 'lalaping', 'bukkeuping']));
+    const s: any = persist(hunt(fresh(), 'r', ['lemonping', 'cherryping', 'museping']));
     s.activeRun.completedSlots = [4];
     s.activeRun.activeSlotIndex = 0;
     expect(() => validateSave(s, content)).toThrow(SaveValidationError);

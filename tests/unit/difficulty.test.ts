@@ -157,7 +157,7 @@ describe('planEncounter', () => {
 
   test('하츄핑을 이미 만났다면 heart-first도 일반 gift 규칙으로 돌아온다', () => {
     const save = blankSave({
-      friends: { hachuping: { firstCaughtAt: 't', friendshipPoints: 1, unlockedAppearanceIds: ['hachuping-s1'], activeAppearanceId: 'hachuping-s1' } },
+      friends: { hachuping: { firstCaughtAt: 't', friendshipPoints: 1, unlockedAppearanceIds: ['hachuping-s7'], activeAppearanceId: 'hachuping-s7' } },
       skills: { ...blankSave().skills, gift: { ...initialSkillState(), completedCount: 3 } },
     });
     const plan = planEncounter({ slot: hachuFirst, slotIndex: 0, save, run: runOf(), worldCap: 1 });
@@ -168,7 +168,7 @@ describe('planEncounter', () => {
   });
 
   test('처음 소개하는 놀이는 L0 + 시범, 두 번째부터 저장 level', () => {
-    const slot = { characterId: 'chachaping', miniGameId: 'bloom' as const, variantId: 'flower-garden' };
+    const slot = { characterId: 'limeping', miniGameId: 'bloom' as const, variantId: 'flower-garden' };
     const first = planEncounter({ slot, slotIndex: 1, save: blankSave(), run: runOf(), worldCap: 1 });
     expect(first).toMatchObject({ miniGameId: 'bloom', level: 0, demo: true, shape: 'flower', captureHoldMs: 900 });
     const save = blankSave({ skills: { ...blankSave().skills, bloom: { ...initialSkillState(), completedCount: 1, level: 1 } } });
@@ -177,7 +177,7 @@ describe('planEncounter', () => {
   });
 
   test('이야기 cap과 편안하게 설정을 지킨다', () => {
-    const slot = { characterId: 'baroping', miniGameId: 'bubbles' as const, variantId: 'flower-garden' };
+    const slot = { characterId: 'lemonping', miniGameId: 'bubbles' as const, variantId: 'flower-garden' };
     const skills = { ...blankSave().skills, bubbles: { ...initialSkillState(), completedCount: 5, level: 3 as const } };
     expect(planEncounter({ slot, slotIndex: 2, save: blankSave({ skills }), run: runOf(), worldCap: 1 }).level).toBe(1);
     expect(planEncounter({ slot, slotIndex: 2, save: blankSave({ skills }), run: runOf(), worldCap: 3 }).level).toBe(3);
@@ -186,7 +186,7 @@ describe('planEncounter', () => {
   });
 
   test('seed는 run.seed와 slotIndex로 결정된다', () => {
-    const slot = { characterId: 'baroping', miniGameId: 'bubbles' as const, variantId: 'flower-garden' };
+    const slot = { characterId: 'lemonping', miniGameId: 'bubbles' as const, variantId: 'flower-garden' };
     const a = planEncounter({ slot, slotIndex: 2, save: blankSave(), run: runOf(5), worldCap: 1 });
     const b = planEncounter({ slot, slotIndex: 2, save: blankSave(), run: runOf(5), worldCap: 1 });
     expect(a.seed).toBe(hashSeed(5, 2));
@@ -195,12 +195,12 @@ describe('planEncounter', () => {
   });
 
   test('flower-gift variant는 꽃 모양 선물', () => {
-    const slot = { characterId: 'bukkeuping', miniGameId: 'gift' as const, variantId: 'flower-gift' };
+    const slot = { characterId: 'museping', miniGameId: 'gift' as const, variantId: 'flower-gift' };
     expect(planEncounter({ slot, slotIndex: 1, save: blankSave(), run: runOf(), worldCap: 1 }).shape).toBe('flower');
   });
 
   test('echo의 첫 모양은 별/하트 중 하나 (꽃은 echo 판이 아니다)', () => {
-    const slot = { characterId: 'lalaping', miniGameId: 'echo' as const, variantId: 'flower-garden' };
+    const slot = { characterId: 'cherryping', miniGameId: 'echo' as const, variantId: 'flower-garden' };
     for (let s = 0; s < 10; s++) {
       const shape = planEncounter({ slot, slotIndex: 0, save: blankSave(), run: runOf(s), worldCap: 1 }).shape;
       expect(['star', 'heart']).toContain(shape);
@@ -208,7 +208,7 @@ describe('planEncounter', () => {
   });
 
   test('숨바꼭질 소품 수는 1~3개 (첫 친구는 0)', () => {
-    const slot = { characterId: 'kikiping', miniGameId: 'bubbles' as const, variantId: 'flower-garden' };
+    const slot = { characterId: 'divaping', miniGameId: 'bubbles' as const, variantId: 'flower-garden' };
     const n = planEncounter({ slot, slotIndex: 2, save: blankSave(), run: runOf(), worldCap: 1 }).peekPropCount;
     expect(n).toBeGreaterThanOrEqual(1);
     expect(n).toBeLessThanOrEqual(3);

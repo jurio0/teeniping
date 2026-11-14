@@ -104,12 +104,12 @@ describe('숨바꼭질 이전 버전의 저장 (Review Focus 4)', () => {
   test('이야기 2/3로 남은 옛 저장도 열리고 홈에서 숨바꼭질을 시작할 수 있다. 친구는 보존된다', async () => {
     const c = await boot(await legacyRepo('story-2of3'));
     expect(phase()).toBe('HOME');
-    expect(Object.keys(c.getState().save.friends).sort()).toEqual(['chachaping', 'hachuping']);
+    expect(Object.keys(c.getState().save.friends).sort()).toEqual(['hachuping', 'limeping']);
     // 옛 이야기를 이어서 하는 화면은 없다. 주 버튼은 숨바꼭질이다.
     expect(container.textContent).not.toContain('모험 가자');
     await act(async () => { await c.startHuntRound(container); });
     expect(phase()).toBe('HUNT_HIDING');
-    expect(Object.keys(c.getState().save.friends).sort()).toEqual(['chachaping', 'hachuping']);
+    expect(Object.keys(c.getState().save.friends).sort()).toEqual(['hachuping', 'limeping']);
   });
   test('새 흐름에는 이야기 모험을 새로 만드는 진입점이 없다', async () => {
     const c = await boot(await legacyRepo('none'));

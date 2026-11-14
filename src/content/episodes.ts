@@ -19,8 +19,8 @@ export const EPISODES: EpisodeDef[] = [
     stageChange: '꽃 3송이와 작은 길 등장',
     encounterSlots: [
       { characterId: 'hachuping', miniGameId: 'gift', variantId: 'heart-first' },
-      { characterId: 'chachaping', miniGameId: 'bloom', variantId: 'flower-garden' },
-      { characterId: 'baroping', miniGameId: 'bubbles', variantId: 'flower-garden' },
+      { characterId: 'limeping', miniGameId: 'gift', variantId: 'flower-garden' },
+      { characterId: 'lemonping', miniGameId: 'bubbles', variantId: 'flower-garden' },
     ],
   },
   {
@@ -33,9 +33,9 @@ export const EPISODES: EpisodeDef[] = [
     decorationPoolId: 'w1-decorations',
     stageChange: '꽃길에 리본 묶임',
     encounterSlots: [
-      { characterId: 'lalaping', miniGameId: 'echo', variantId: 'flower-garden' },
-      { characterId: 'bukkeuping', miniGameId: 'gift', variantId: 'flower-gift' },
-      { characterId: 'hachuping', miniGameId: 'bloom', variantId: 'flower-garden' },
+      { characterId: 'cherryping', miniGameId: 'bloom', variantId: 'flower-garden' },
+      { characterId: 'museping', miniGameId: 'echo', variantId: 'flower-garden' },
+      { characterId: 'hachuping', miniGameId: 'bloom', variantId: 'flower-gift' },
     ],
   },
   {
@@ -48,9 +48,9 @@ export const EPISODES: EpisodeDef[] = [
     decorationPoolId: 'w1-decorations',
     stageChange: '꽃문 열리고 6명 사진 카드',
     encounterSlots: [
-      { characterId: 'chachaping', miniGameId: 'bloom', variantId: 'flower-garden' },
-      { characterId: 'lalaping', miniGameId: 'echo', variantId: 'flower-garden' },
-      { characterId: 'kikiping', miniGameId: 'bubbles', variantId: 'flower-garden' },
+      { characterId: 'nangnangping', miniGameId: 'gift', variantId: 'flower-garden' },
+      { characterId: 'nyanyangping', miniGameId: 'echo', variantId: 'flower-garden' },
+      { characterId: 'ppabamping', miniGameId: 'bubbles', variantId: 'flower-garden' },
     ],
   },
 ];

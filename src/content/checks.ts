@@ -24,8 +24,8 @@ export function checkContent(c: GameContent, knownCues?: ReadonlySet<string>): s
     if (c.decorations.filter((d) => d.worldId === w.id).length !== 6) errs.push(`world ${w.id}: expected 6 decorations`);
     const letters = eps.flatMap((e) => e.encounterSlots.map((s) => s.characterId));
     const worldChars = c.characters.filter((x) => x.worldId === w.id).map((x) => x.id);
-    for (const id of worldChars) if (!letters.includes(id)) errs.push(`world ${w.id}: character ${id} never appears in a story`);
-    if (new Set(letters).size !== worldChars.length) errs.push(`world ${w.id}: story characters != world roster`);
+    // 숨바꼭질 전용 친구는 이야기에 나오지 않는다. 이야기에 나오는 친구는 모두 이 월드 소속이어야 한다.
+    for (const id of letters) if (!worldChars.includes(id)) errs.push(`world ${w.id}: story character ${id} is not in the world roster`);
   }
 
   for (const e of c.episodes) {

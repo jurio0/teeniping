@@ -13,6 +13,9 @@ function storyGamesOf(characterId: string): MiniGameId[] {
 
 export const CHARACTERS = buildCharacters(storyGamesOf);
 
+/** 도감 순서(고정). 만난 친구 수 N/19의 분모 */
+export const COLLECTION_IDS: readonly string[] = CHARACTERS.map((c) => c.id);
+
 /** 번들에 들어가는 정적 콘텐츠. appearances는 빌드 산출물(game-content.json)에서 채워진다. */
 export function getContent(appearances: GameContent['appearances'] = [], contentVersion = 'dev'): GameContent {
   return { contentVersion, characters: CHARACTERS, worlds: WORLDS, episodes: EPISODES, decorations: DECORATIONS, appearances };

@@ -27,7 +27,7 @@ describe('startRun', () => {
     const s = start(fresh(), 'w1-e1', 'run-1');
     const r = s.activeRun!;
     expect(r).toMatchObject({ id: 'run-1', kind: 'story', episodeId: 'w1-e1', worldId: 'w1', seed: 11, completedSlots: [], activeSlotIndex: 0, modePreference: 'flat' });
-    expect(r.slots.map((x) => x.characterId)).toEqual(['hachuping', 'chachaping', 'baroping']);
+    expect(r.slots.map((x) => x.characterId)).toEqual(['hachuping', 'limeping', 'lemonping']);
     expect(s.revision).toBe(1);
     expect(() => validateSave(s, content)).not.toThrow();
   });
@@ -48,7 +48,7 @@ describe('applyCatch', () => {
   test('새 친구 등록, 친밀도 1, 슬롯 완료, 최근 기록, 스킬 결과, 정원 자동 배치', () => {
     const s0 = start(fresh(), 'w1-e1', 'run-1');
     const s = applyCatch(s0, { runId: 'run-1', slotIndex: 0, result: clean, nowIso: 'T5' }, content);
-    expect(s.friends.hachuping).toEqual({ firstCaughtAt: 'T5', friendshipPoints: 1, unlockedAppearanceIds: ['hachuping-s1'], activeAppearanceId: 'hachuping-s1' });
+    expect(s.friends.hachuping).toEqual({ firstCaughtAt: 'T5', friendshipPoints: 1, unlockedAppearanceIds: ['hachuping-s7'], activeAppearanceId: 'hachuping-s7' });
     expect(s.activeRun).toMatchObject({ completedSlots: [0], activeSlotIndex: 1 });
     expect(s.recentEncounters).toEqual([{ characterId: 'hachuping', miniGameId: 'gift' }]);
     expect(s.skills.gift.completedCount).toBe(1);
@@ -73,7 +73,7 @@ describe('applyCatch', () => {
     const afterE1 = playEpisode(fresh(), 'w1-e1', 'run-1');
     const chosen = choosePendingReward(afterE1, afterE1.pendingReward!.id, 'w1-flower-pot', content);
     const afterE2 = playEpisode(chosen, 'w1-e2', 'run-2');
-    expect(Object.keys(afterE2.friends).sort()).toEqual(['baroping', 'bukkeuping', 'chachaping', 'hachuping', 'lalaping']);
+    expect(Object.keys(afterE2.friends).sort()).toEqual(['cherryping', 'hachuping', 'lemonping', 'limeping', 'museping']);
     expect(afterE2.friends.hachuping!.friendshipPoints).toBe(2);
     expect(afterE2.friends.hachuping!.firstCaughtAt).toBe('T2');
   });
@@ -94,7 +94,7 @@ describe('applyCatch', () => {
     s = choosePendingReward(s, s.pendingReward!.id, 'w1-ribbon-tree', content);
     s = catchAll(start(s, 'w1-e3', 'c'), 'c');
     expect(s.recentEncounters).toHaveLength(6);
-    expect(s.recentEncounters.at(-1)).toEqual({ characterId: 'kikiping', miniGameId: 'bubbles' });
+    expect(s.recentEncounters.at(-1)).toEqual({ characterId: 'ppabamping', miniGameId: 'bubbles' });
     expect(() => validateSave(s, content)).not.toThrow();
   });
 
@@ -263,7 +263,7 @@ describe('복구와 중복 방지 (16.1 #3, #4)', () => {
     const beforeClose = persist(catchAll(start(fresh(), 'w1-e1', 'run-1'), 'run-1'));
     expect(beforeClose.activeRun!.completedSlots).toEqual([0, 1, 2]);
     const reopened = recoverOnBoot(beforeClose, content);
-    expect(Object.keys(reopened.friends).sort()).toEqual(['baroping', 'chachaping', 'hachuping']);
+    expect(Object.keys(reopened.friends).sort()).toEqual(['hachuping', 'lemonping', 'limeping']);
     expect(reopened.pendingReward).toMatchObject({ kind: 'story-decoration', candidateIds: ['w1-flower-pot', 'w1-heart-bench'] });
     expect(reopened.activeRun).toBeNull();
     expect(reopened.completedEpisodeIds).toEqual(['w1-e1']);

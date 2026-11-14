@@ -13,7 +13,7 @@ const bad = (mutate: (s: any) => void): unknown => {
   return s;
 };
 const withFriend = (s: any, id = 'hachuping', points = 1): void => {
-  s.friends[id] = { firstCaughtAt: NOW, friendshipPoints: points, unlockedAppearanceIds: ['hachuping-s1'], activeAppearanceId: 'hachuping-s1' };
+  s.friends[id] = { firstCaughtAt: NOW, friendshipPoints: points, unlockedAppearanceIds: ['hachuping-s7'], activeAppearanceId: 'hachuping-s7' };
 };
 
 describe('createDefaultSave', () => {

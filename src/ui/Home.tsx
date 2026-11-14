@@ -47,7 +47,7 @@ export function Home({ onParent }: { onParent: () => void }) {
   const { controller, content, getOverlayRoot } = useApp();
   const ui = useUi();
   const first = Object.keys(ui.save.friends).length === 0 && !ui.canResume;
-  const hachu = content.appearances.find((a) => a.id === 'hachuping-s1') ?? null;
+  const hachu = content.appearances.find((a) => a.id === 'hachuping-s7') ?? null;
   const placed = ui.save.garden.friendSlots.filter((f): f is string => !!f);
   const [step, setStep] = useState<'home' | 'guardian' | 'unavailable'>('home');
 

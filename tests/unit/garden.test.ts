@@ -11,8 +11,8 @@ const withOwned = (): SaveV1 => ({
   ...fresh(),
   ownedDecorationIds: ['w1-flower-pot', 'w1-heart-bench', 'w1-ribbon-tree'],
   friends: {
-    hachuping: { ...friend, unlockedAppearanceIds: ['hachuping-s1'], activeAppearanceId: 'hachuping-s1' },
-    chachaping: { ...friend, unlockedAppearanceIds: ['chachaping-main'], activeAppearanceId: 'chachaping-main' },
+    hachuping: { ...friend, unlockedAppearanceIds: ['hachuping-s7'], activeAppearanceId: 'hachuping-s7' },
+    limeping: { ...friend, unlockedAppearanceIds: ['limeping-main'], activeAppearanceId: 'limeping-main' },
   },
 });
 
@@ -63,7 +63,7 @@ describe('placeFriend', () => {
     expect(() => validateSave(s, content)).not.toThrow();
   });
   test('소유하지 않은 친구 거부, 슬롯 범위(0..2) 밖 거부', () => {
-    expect(() => placeFriend(withOwned(), 0, 'kikiping')).toThrow();
+    expect(() => placeFriend(withOwned(), 0, 'divaping')).toThrow();
     expect(() => placeFriend(withOwned(), 3, 'hachuping')).toThrow();
   });
   test('같은 친구는 한 자리에만: 다른 자리로 옮기면 이전 자리가 빈다', () => {
@@ -73,8 +73,8 @@ describe('placeFriend', () => {
   });
   test('이미 찬 자리에 다른 친구를 놓으면 교체', () => {
     let s = placeFriend(withOwned(), 0, 'hachuping');
-    s = placeFriend(s, 0, 'chachaping');
-    expect(s.garden.friendSlots).toEqual(['chachaping', null, null]);
+    s = placeFriend(s, 0, 'limeping');
+    expect(s.garden.friendSlots).toEqual(['limeping', null, null]);
   });
   test('clearFriend', () => {
     const s = clearFriend(placeFriend(withOwned(), 0, 'hachuping'), 0);

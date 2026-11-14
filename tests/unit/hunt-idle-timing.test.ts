@@ -11,7 +11,8 @@ const content = getContent();
 async function atRequest() {
   const ar = makeFakeAR();
   let t = 0, id = 0;
-  const c = new GameController({ repo: new MemoryRepository(content), content, audio: createAudioService({}), ar, now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 1, claimWriter: async () => true });
+  const c = new GameController({ repo: new MemoryRepository(content), content, audio: createAudioService({}), ar, now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 3, // 이 시드에서는 첫 친구의 부탁이 gift다(시범 1.5초 + 30초 무입력 계산의 전제)
+    claimWriter: async () => true });
   await c.boot();
   await c.startHuntRound(document.createElement('div'));
   for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; c.hideHere(); }
