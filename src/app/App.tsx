@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactElement } from 'react';
 import { Garden } from '../ui/Garden';
 import { ParentPanel } from '../ui/ParentPanel';
+import { Collection } from '../ui/Collection';
 import { Home } from '../ui/Home';
 import { PauseOverlay } from '../ui/Encounter';
 import { RewardChoice } from '../ui/RewardChoice';
@@ -26,6 +27,9 @@ export function App() {
       break;
     case 'HOME':
       screen = <Home onParent={() => setParentOpen(true)} />;
+      break;
+    case 'COLLECTION':
+      screen = <Collection />;
       break;
     case 'REWARD_CHOICE':
       screen = <RewardChoice />;

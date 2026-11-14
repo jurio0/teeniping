@@ -68,6 +68,33 @@ test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실
     expect(await phase(page)).toBe('HUNT_SEEKING');
   });
 
+  test('한 판을 마치면 도감이 5/19가 되고, 다음 판은 못 만난 친구가 나온다', async ({ page }) => {
+    await startHunt(page);
+    const firstIds: string[] = await page.evaluate(() => (window as any).__tp.state().save.activeRun.slots.map((s: any) => s.characterId));
+    await hide(page, 5);
+    await page.click('[data-testid="begin-seeking"]');
+    await page.waitForSelector('[data-testid="hunt-hud"]');
+    for (let i = 0; i < 5; i++) await findOne(page, i);
+    await page.waitForSelector('[data-testid="hunt-complete"]');
+    await expect(page.locator('[data-testid="complete-dex"]')).toContainText('5/19');
+    await page.click('[data-testid="to-garden"]');
+    await page.waitForSelector('[data-testid="garden"]');
+    await page.click('[data-testid="primary-action"]'); // 정원에서 쉬기 → 홈
+    await page.waitForSelector('[data-testid="home"]');
+
+    await page.click('[data-testid="open-collection"]');
+    await page.waitForSelector('[data-testid="collection"]');
+    await expect(page.locator('[data-testid="collection-count"]')).toHaveText('5/19');
+    await expect(page.locator('[data-testid^="dex-"][data-met="true"]')).toHaveCount(5);
+    await page.click('[data-testid="close-collection"]');
+    await page.waitForSelector('[data-testid="home"]');
+
+    await page.click('[data-testid="primary-action"]');
+    await page.waitForSelector('[data-testid="hunt-hiding"]');
+    const secondIds: string[] = await page.evaluate(() => (window as any).__tp.state().save.activeRun.slots.map((s: any) => s.characterId));
+    for (const id of secondIds) expect(firstIds).not.toContain(id);
+  });
+
   test('제자리에서 멀리 있는 친구를 눌러도 찾아지지 않고 "더 가까이 가 볼까?"만 나온다 (Review Focus 2)', async ({ page }) => {
     await startHunt(page);
     await hide(page, 5);

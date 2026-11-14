@@ -15,22 +15,31 @@ interface Props {
  */
 export function CharacterSprite({ appearance, nameKo, heightPx = 160, className }: Props) {
   const [failed, setFailed] = useState(false);
-  const asCard = !appearance || failed || appearance.renderStyle === 'card';
-  const img =
-    appearance && !failed ? (
-      <img
-        src={appearance.assetUrl}
-        alt={nameKo}
-        draggable={false}
-        onError={() => setFailed(true)}
-        style={{ height: heightPx, width: 'auto', aspectRatio: `${appearance.width} / ${appearance.height}` }}
-      />
-    ) : null;
+  const loaded = !!appearance && !failed;
+  // 투명 배경이 없는 사각 사진(뮤즈핑·디바핑 등)은 원본을 건드리지 않고 정사각 "사진 카드"로 보여 준다.
+  // 그림이 없거나 읽지 못하면 이름 있는 마법 카드로 대신한다.
+  const photo = loaded && appearance.renderStyle === 'card';
+  const img = loaded ? (
+    <img
+      src={appearance.assetUrl}
+      alt={nameKo}
+      draggable={false}
+      onError={() => setFailed(true)}
+      style={photo ? undefined : { height: heightPx, width: 'auto', aspectRatio: `${appearance.width} / ${appearance.height}` }}
+    />
+  ) : null;
 
-  if (!asCard) return <span className={className}>{img}</span>;
+  if (loaded && !photo) return <span className={className}>{img}</span>;
+  if (photo) {
+    return (
+      <span className={`photo-card ${className ?? ''}`} data-testid="photo-card" style={{ width: heightPx, height: heightPx }}>
+        {img}
+      </span>
+    );
+  }
   return (
     <span className={`magic-card ${className ?? ''}`} role="img" aria-label={nameKo} data-testid="magic-card">
-      {img ?? <HeartIcon className="magic-card-heart" />}
+      <HeartIcon className="magic-card-heart" />
       <span className="magic-card-name">{nameKo}</span>
     </span>
   );

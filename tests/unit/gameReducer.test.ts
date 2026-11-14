@@ -16,6 +16,28 @@ describe('시작', () => {
   });
 });
 
+describe('도감', () => {
+  test('홈에서 도감을 열고 닫을 수 있다', () => {
+    const open = reduce(at('HOME'), { type: 'OPEN_COLLECTION' });
+    expect(open.phase).toBe('COLLECTION');
+    expect(reduce(open, { type: 'CLOSE_COLLECTION' }).phase).toBe('HOME');
+  });
+  test('홈이 아닌 곳에서는 도감이 열리지 않는다 (놀이 중에 끼어들지 않는다)', () => {
+    for (const p of ['BOOT', 'GARDEN', 'REWARD_CHOICE', 'HUNT_HIDING', 'HUNT_SEEKING', 'HUNT_ENCOUNTER', 'HUNT_DONE'] as const)
+      expect(reduce(at(p), { type: 'OPEN_COLLECTION' }).phase).toBe(p);
+  });
+  test('도감이 아닌 곳에서 CLOSE_COLLECTION은 무시된다', () => {
+    expect(reduce(at('HOME'), { type: 'CLOSE_COLLECTION' }).phase).toBe('HOME');
+    expect(reduce(at('GARDEN'), { type: 'CLOSE_COLLECTION' }).phase).toBe('GARDEN');
+  });
+  test('도감에서 QUIT은 홈으로 간다', () => {
+    expect(reduce(at('COLLECTION'), { type: 'QUIT' }).phase).toBe('HOME');
+  });
+  test('도감 화면에서는 일시정지하지 않는다 (놀이 중이 아니다)', () => {
+    expect(reduce(at('COLLECTION'), { type: 'PAUSE', reason: 'hidden' }).phase).toBe('COLLECTION');
+  });
+});
+
 describe('숨바꼭질 흐름 (설계서 6.1)', () => {
   test('홈 → 숨기기 → 찾기 → 놀이 → 찾기 → 완료', () => {
     let s = at('HOME');

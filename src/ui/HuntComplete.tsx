@@ -1,4 +1,5 @@
 import { CharacterSprite } from '../render/CharacterSprite';
+import { collectionProgress } from '../core/collection';
 import { useApp, useUi } from '../app/store';
 
 /** 5마리를 모두 찾은 뒤. AR을 끝내기 전의 짧은 축하 화면(2D 카드). 다음 판을 자동으로 시작하지 않는다. */
@@ -8,10 +9,14 @@ export function HuntComplete() {
   const level = ui.save.huntLevel;
   const run = ui.save.activeRun;
   const ids = [...new Set((run?.kind === 'hunt' ? run.slots : []).map((s) => s.characterId))];
+  const dex = collectionProgress(content, ui.save);
 
   return (
     <div className="screen" data-testid="hunt-complete">
       <h1 className="title">다 찾았다!</h1>
+      <p className="badge complete-dex" data-testid="complete-dex" aria-live="polite">
+        도감 {dex.met}/{dex.total}
+      </p>
       <div className="complete-stage">
         <div className="friends-row">
           {ids.map((id) => {

@@ -13,6 +13,7 @@
   min-height: 150px;
 }
 .garden-preview img { max-height: 120px; width: auto; }
+.garden-preview .photo-card img, .slot .photo-card img, .dex-cell .photo-card img, .hunt-slot .photo-card img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
 .gear-btn { position: absolute; top: calc(var(--safe-top) + 8px); right: calc(var(--safe-right) + 8px); min-height: var(--touch-min); min-width: var(--touch-min); border: 0; border-radius: 50%; background: var(--hud); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow-toy); }
 .gear-btn svg { width: 30px; height: 30px; }
 .gear-btn[data-holding='true'] { background: var(--yellow); }
@@ -41,7 +42,7 @@
 .complete-stage { min-height: 120px; padding: 12px; border-radius: var(--radius-card); background: linear-gradient(var(--mint), #e9f7ef); text-align: center; }
 .complete-stage .change { display: inline-block; margin: 4px; padding: 4px 12px; border-radius: 999px; background: var(--yellow); font-size: 16px; font-weight: 700; }
 .friends-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; justify-items: center; align-items: end; }
-.friends-row img { height: 96px !important; width: auto !important; max-width: 100%; object-fit: contain; }
+.friends-row > span > img { height: 96px; width: auto; max-width: 100%; object-fit: contain; }
 
 /* 선물 선택 */
 .reward-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -202,7 +203,9 @@
 .hunt-slots { display: flex; gap: 4px; padding: 6px 8px; flex: 0 1 auto; min-width: 0; border-radius: 999px; background: var(--hud); box-shadow: var(--shadow-toy); }
 .hunt-slot { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--lavender); font-size: 20px; font-weight: 800; color: var(--pink-deep); overflow: hidden; }
 .hunt-slot.found { background: var(--yellow); }
-.hunt-slot img { height: 32px; width: auto; }
+.hunt-slot img { height: 32px; width: auto; max-width: 100%; }
+/* 사각 사진(뮤즈핑·디바핑)은 동그란 칸에 꽉 차게 잘라 보인다(표시용 크롭. 원본은 그대로) */
+.hunt-slot .photo-card img, .hunt-slot img[data-photo] { width: 100%; height: 100%; object-fit: cover; }
 .hunt-slot .magic-card { padding: 0; background: transparent; box-shadow: none; }
 .hunt-slot .magic-card-name { display: none; }
 .hunt-slot .magic-card svg { width: 24px; height: 24px; }
@@ -214,7 +217,11 @@
 .hunt-arrow-dist { position: absolute; bottom: -20px; font-size: 13px; font-weight: 800; color: var(--ink); background: rgba(255, 255, 255, 0.92); border-radius: 8px; padding: 0 6px; }
 
 /* 찾은 뒤 놀이 */
-.hunt-portrait { flex: 0 0 auto; display: grid; place-items: center; padding: 6px; border-radius: var(--radius-card); background: rgba(255, 255, 255, 0.55); }
+.hunt-portrait { flex: 0 0 auto; display: grid; place-items: center; padding: 6px; border-radius: var(--radius-card); background: rgba(255, 255, 255, 0.55); height: 167px; overflow: hidden; }
+/* 사각 사진(뮤즈핑·디바핑)이나 이름 카드가 와도 초상 칸의 높이는 변하지 않는다: 아래 버튼이 화면 밖으로 밀리지 않게 */
+.hunt-portrait .magic-card { max-height: 100%; padding: 4px 10px; gap: 2px; }
+.hunt-portrait .magic-card img { max-height: 118px; }
+.hunt-portrait .magic-card-name { font-size: 16px; }
 .app[data-ar='true'] .hunt-encounter .hud-bottom { margin-top: auto; }
 
 /* 정원: 작은 폰(360×740)에서도 아래 버튼이 보이도록 */
@@ -236,3 +243,46 @@
 @keyframes heart-glow { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @keyframes heart-finger { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @media (prefers-reduced-motion: reduce) { .heart-draw.help-1 .heart-outline, .heart-demo-finger { animation: none; } }
+
+/* 도감: 4열 그리드. 칸은 폰 폭에서 줄어도 64px 이상 */
+.collection-screen { gap: 10px; }
+.dex-grid { display: grid; grid-template-columns: repeat(4, minmax(64px, 1fr)); gap: 8px; justify-items: stretch; align-content: start; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px; }
+.dex-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-height: 92px; padding: 6px 2px; border-radius: 16px; background: rgba(255, 255, 255, 0.85); box-shadow: var(--shadow-toy); overflow: hidden; }
+.dex-cell img { max-width: 100%; max-height: 64px; object-fit: contain; }
+.dex-name { font-size: 13px; font-weight: 800; line-height: 1.1; text-align: center; word-break: keep-all; }
+.dex-cell.silhouette { background: rgba(220, 210, 240, 0.55); }
+.dex-cell.silhouette .dex-name { font-size: 22px; color: var(--pink-deep, #c2528a); }
+.dex-shadow { display: grid; place-items: center; height: 64px; }
+/* 못 만난 친구는 윤곽만: 밝기를 0으로 눌러 그림의 색이 새지 않게 한다 */
+.dex-cell.silhouette .dex-shadow img { filter: brightness(0) opacity(0.35); }
+.collection-complete { background: var(--yellow); border-radius: 16px; padding: 10px 14px; }
+
+/* 새 친구 도장: 초상 위에 비스듬히 찍힌다 */
+.hunt-portrait { position: relative; }
+.new-friend-stamp { position: absolute; right: 10%; top: 6%; padding: 6px 14px; border: 3px solid var(--pink-deep, #c2528a); border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--pink-deep, #c2528a); font-size: 20px; font-weight: 800; transform: rotate(-9deg); box-shadow: var(--shadow-toy); pointer-events: none; }
+.new-friend-stamp.animate { animation: stamp-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes stamp-in { from { transform: rotate(-9deg) scale(2.2); opacity: 0; } to { transform: rotate(-9deg) scale(1); opacity: 1; } }
+.complete-dex { align-self: center; }
+
+/* 사각 사진/이름 카드(뮤즈핑·디바핑 등)가 어느 작은 칸에 들어가도 칸 밖으로 넘치거나 이웃과 겹치지 않는다 */
+.slot, .hunt-slot, .dex-cell { overflow: hidden; }
+.slot { min-width: 0; }
+.slot .magic-card { max-width: 100%; max-height: 100%; padding: 4px 6px; gap: 2px; box-shadow: none; }
+.slot .magic-card img { max-height: 64px; max-width: 100%; object-fit: cover; }
+.slot .photo-card, .garden-preview .photo-card { max-width: 100%; }
+.slot .magic-card-name { font-size: 14px; line-height: 1.1; word-break: keep-all; text-align: center; }
+.dex-cell .magic-card { max-width: 100%; padding: 2px; gap: 0; box-shadow: none; background: transparent; }
+.dex-cell .magic-card img { max-height: 54px; object-fit: cover; }
+.dex-cell .magic-card-name { display: none; } /* 도감 칸은 아래에 이름 줄(.dex-name)이 따로 있다 */
+
+.hunt-slot img { object-fit: contain; }
+.hunt-slot[data-photo='true'] img { width: 100%; height: 100%; object-fit: cover; max-width: none; }
+
+/* 사진 카드는 모양이 제각각(뮤즈핑 가로, 디바핑 세로)이다. 어디서나 같은 정사각 프레임으로 맞춰 보여 준다(표시용 크롭, 원본은 그대로) */
+.photo-card { display: inline-block; overflow: hidden; border-radius: 18px; border: 3px solid #fff; box-shadow: var(--shadow-toy); background: var(--lavender); line-height: 0; }
+.photo-card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.garden-preview .magic-card, .garden-preview .photo-card { max-height: 120px; }
+.garden-preview .magic-card { padding: 6px 10px; }
+.garden-preview .magic-card img { max-height: 90px; object-fit: cover; }
+.garden-preview .magic-card-name { font-size: 16px; white-space: nowrap; }
+.slot .magic-card-name, .dex-name { white-space: nowrap; }

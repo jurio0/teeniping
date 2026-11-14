@@ -89,6 +89,8 @@ h1, h2, p { margin: 0; }
   color: var(--pink-deep);
 }
 .magic-card img { max-height: 160px; width: auto; border-radius: 16px; }
+/* 위의 .garden-preview img 같은 일반 규칙보다 사진 카드 안의 그림이 이긴다 */
+.photo-card > img { width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; object-fit: cover; filter: none !important; }
 .magic-card svg, .magic-card-heart { width: 56px; height: 56px; }
 .magic-card-name { font-size: 20px; font-weight: 800; color: var(--ink); }
 

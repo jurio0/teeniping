@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { findOne, flush, freshStart, hide, setCamera, solve } from './helpers';
+import { findOne, flush, freshStart, hide, setCamera, solve, startHunt } from './helpers';
 
 /**
  * 폰 화면에서 버튼이 잘리거나, 글자가 꺾이거나, 안내 자막이 버튼을 가리지 않는지 본다.
@@ -40,6 +40,29 @@ async function problems(page: Page): Promise<string[]> {
         if (c.left < r.left - 1 || c.right > r.right + 1 || c.left < -1 || c.right > W + 1) out.push('완료 화면에서 친구가 잘림');
       }
     }
+    // 사진 카드(뮤즈핑·디바핑)는 그림이 카드를 가득 채워야 한다 (다른 규칙에 눌려 옆이 비어 보이는 문제)
+    for (const card of document.querySelectorAll('.photo-card')) {
+      const c = rect(card), i = card.querySelector('img');
+      if (!i || c.width === 0) continue;
+      const r = rect(i);
+      if (r.width < c.width - 8 || r.height < c.height - 8) out.push(`사진이 카드를 못 채움: ${Math.round(r.width)}x${Math.round(r.height)} / 카드 ${Math.round(c.width)}x${Math.round(c.height)}`);
+    }
+    // 격자 칸 안의 내용이 칸 밖으로 넘치거나, 이웃 칸과 겹치는가 (사각 사진 카드가 작은 칸에서 깨지는 문제)
+    for (const cell of document.querySelectorAll('.slot, .hunt-slot, .dex-cell')) {
+      const c = rect(cell);
+      for (const inner of cell.querySelectorAll('.magic-card, img')) {
+        const r = rect(inner);
+        if (r.width === 0) continue;
+        if (r.left < c.left - 1 || r.right > c.right + 1 || r.top < c.top - 1 || r.bottom > c.bottom + 1) out.push(`칸 밖으로 넘침: ${name(cell)}`);
+      }
+    }
+    const cells = [...document.querySelectorAll('.slot, .dex-cell')].filter((x) => rect(x).width > 0);
+    for (let i = 0; i < cells.length; i++)
+      for (let j = i + 1; j < cells.length; j++) {
+        const a = rect(cells[i]!), b = rect(cells[j]!);
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (ox > 2 && oy > 2 && cells[i]!.parentElement === cells[j]!.parentElement) out.push(`칸이 겹침: ${name(cells[i]!)} / ${name(cells[j]!)}`);
+      }
     if (document.documentElement.scrollWidth > W) out.push('가로 스크롤');
         return [...new Set(out)];
   });
@@ -80,5 +103,56 @@ test('숨바꼭질 모든 화면에서 버튼이 잘리거나 자막이 가리�
   await page.waitForSelector('[data-testid="garden"]');
   await page.waitForTimeout(200);
   await check('garden');
+  await page.click('[data-testid="primary-action"]'); // 정원에서 쉬기 → 홈
+  await page.waitForSelector('[data-testid="home"]');
+  await check('home-with-friends');
+  await page.click('[data-testid="open-collection"]');
+  await page.waitForSelector('[data-testid="collection"]');
+  await page.waitForTimeout(200);
+  await check('collection');
   expect(seen).toEqual({});
+});
+
+test('사진 카드(뮤즈핑·디바핑)가 홈·도감·정원에서 깨지지 않는다', async ({ page }) => {
+  await freshStart(page);
+  await page.evaluate(() => (window as any).__tp.seedFriends(['divaping', 'museping', 'sigoreuping', 'hachuping', 'takaping']));
+  await page.goto('/?fakear=1');
+  await page.waitForSelector('[data-testid="home"]');
+  const seen: Record<string, string[]> = {};
+  const check = async (label: string) => { const p = await problems(page); if (p.length) seen[label] = p; };
+  await check('home');
+  await page.click('[data-testid="open-collection"]');
+  await page.waitForSelector('[data-testid="collection"]');
+  await check('collection');
+  await page.click('[data-testid="close-collection"]');
+  await page.click('[data-testid="open-garden"]');
+  await page.waitForSelector('[data-testid="garden"]');
+  await check('garden');
+  expect(seen).toEqual({});
+  expect(await page.locator('.photo-card').count()).toBeGreaterThan(0); // 검사가 실제로 사진 카드를 봤다
+});
+
+test('완료 화면에 사진 카드(뮤즈핑·디바핑)가 들어와도 5마리가 모두 보이고 깨지지 않는다', async ({ page }) => {
+  await freshStart(page);
+  await startHunt(page);
+  // 이번 판에 뮤즈핑·디바핑이 확실히 들어가도록 판의 친구를 바꿔 둔다 (저장에 직접 쓰고 새로고침)
+  const ids = ['museping', 'divaping', 'hachuping', 'takaping', 'sigoreuping'];
+  await page.evaluate(async (list) => {
+    const c = (window as any).__tp.controller;
+    const cur = c.getState().save;
+    await c.d.repo.commit({ ...cur, revision: cur.revision + 1, activeRun: { ...cur.activeRun, slots: list.map((id: string) => ({ characterId: id, miniGameId: 'gift', variantId: 'hunt' })) } });
+  }, ids);
+  await page.goto('/?fakear=1');
+  await page.waitForSelector('[data-testid="home"]');
+  await page.click('[data-testid="primary-action"]');
+  await page.waitForSelector('[data-testid="hunt-hiding"]');
+  await hide(page, 5);
+  await page.click('[data-testid="begin-seeking"]');
+  await page.waitForSelector('[data-testid="hunt-hud"]');
+  for (let i = 0; i < 5; i++) await findOne(page, i);
+  await page.waitForSelector('[data-testid="hunt-complete"]');
+  expect(await page.locator('.friends-row .photo-card').count()).toBe(2); // 뮤즈핑·디바핑
+  expect(await problems(page)).toEqual([]);
+  // 상단 칸(찾은 얼굴)도 이 판에서는 보았으므로, 완료 직전 화면은 위 findOne 안에서 검사되지 않는다. 완료 화면의 5마리가 모두 보이는지 센다.
+  expect(await page.locator('.friends-row > *').count()).toBe(5);
 });

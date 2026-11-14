@@ -191,6 +191,11 @@ describe('HuntComplete', () => {
     expect(q('[data-testid="next-level"]')!.textContent).toBe('다음 단계');
     expect(q('[data-testid="to-garden"]')!.textContent).toBe('정원에서 쉬기');
   });
+  test('도감 진행이 N/19로 보인다', async () => {
+    const { render } = await setup();
+    render(<HuntComplete />);
+    expect(q('[data-testid="complete-dex"]')!.textContent).toMatch(/\d+\/19/);
+  });
   test('4단계에서는 "다음 단계" 대신 "한 번 더"를 보여 준다 (4에서 멈춘다)', async () => {
     const { controller, render } = await setup();
     await controller.setHuntLevelForTest(4);

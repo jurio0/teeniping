@@ -8,6 +8,7 @@ import { AppContext } from '../../src/app/store';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { HuntEncounter } from '../../src/ui/HuntEncounter';
 import { heartPoints } from '../../src/core/minigames/heartDraw';
+import { createDefaultSave } from '../../src/core/saveSchema';
 import { fakeCamera, makeFakeAR } from '../helpers/fakeAR';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -148,5 +149,59 @@ describe('HeartDrawPanel', () => {
     await atDraw();
     const el = q('[data-testid="heart-draw"]')!;
     expect(el.className).toContain('heart-draw');
+  });
+});
+
+describe('새 친구 연출', () => {
+  test('처음 만나는 친구면 "새 친구!" 도장이 보인다', async () => {
+    await atDraw();
+    const stamp = q('[data-testid="new-friend-stamp"]');
+    expect(stamp).not.toBeNull();
+    expect(stamp!.textContent).toContain('새 친구');
+  });
+
+  test('이미 친구인 친구를 다시 만나면 도장이 없다', async () => {
+    const ar = makeFakeAR();
+    let t = 0, id = 0;
+    const repo = new MemoryRepository(content);
+    // 모든 친구를 이미 만난 저장으로 시작한다
+    const full = createDefaultSave('T', content);
+    for (const c of content.characters) full.friends[c.id] = { firstCaughtAt: 'T', friendshipPoints: 1, unlockedAppearanceIds: [c.primaryAppearanceId], activeAppearanceId: c.primaryAppearanceId };
+    await repo.commit({ ...full, revision: 1 });
+    const controller = new GameController({ repo, content, audio: createAudioService({}), ar, now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 1, claimWriter: async () => true });
+    await controller.boot();
+    await controller.startHuntRound(container);
+    for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; controller.hideHere(); }
+    controller.beginSeeking();
+    ar.camera = fakeCamera([0, 0, -1]);
+    controller.tapWorld({ x: 200, y: 200 }, controller.getState().epoch);
+    expect(controller.getState().newFriend).toBe(false);
+    const value = { controller, content, audio: createAudioService({}), getOverlayRoot: () => container };
+    act(() => root.render(<AppContext.Provider value={value}><HuntEncounter /></AppContext.Provider>));
+    expect(q('[data-testid="new-friend-stamp"]')).toBeNull();
+  });
+
+  test('모션 줄이기 설정이면 도장에 애니메이션 클래스가 붙지 않는다', async () => {
+    const ar = makeFakeAR();
+    let t = 0, id = 0;
+    const repo = new MemoryRepository(content);
+    const s0 = createDefaultSave('T', content);
+    s0.settings.reducedMotion = true;
+    await repo.commit({ ...s0, revision: 1 });
+    const controller = new GameController({ repo, content, audio: createAudioService({}), ar, now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 1, claimWriter: async () => true });
+    await controller.boot();
+    await controller.startHuntRound(container);
+    for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; controller.hideHere(); }
+    controller.beginSeeking();
+    ar.camera = fakeCamera([0, 0, -1]);
+    controller.tapWorld({ x: 200, y: 200 }, controller.getState().epoch);
+    const value = { controller, content, audio: createAudioService({}), getOverlayRoot: () => container };
+    act(() => root.render(<AppContext.Provider value={value}><HuntEncounter /></AppContext.Provider>));
+    expect(q('[data-testid="new-friend-stamp"]')!.classList.contains('animate')).toBe(false);
+  });
+
+  test('움직임 줄이기가 꺼져 있으면 도장은 애니메이션 클래스를 가진다', async () => {
+    await atDraw();
+    expect(q('[data-testid="new-friend-stamp"]')!.classList.contains('animate')).toBe(true);
   });
 });

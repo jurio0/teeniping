@@ -16,6 +16,16 @@ export function exposeDebug(controller: GameController, fakeAr?: FakeArHandle): 
     flush: () => controller.flush(),
     fakeAr,
     controller,
+    /** E2E/눈 확인용: 지정한 친구들을 이미 만난 것으로 저장한다(정원 칸에도 앞의 3마리를 배치). 새로고침 뒤 반영된다 */
+    seedFriends: async (ids: string[]) => {
+      const cur = controller.getState().save;
+      const content = (controller as unknown as { d: { content: { characters: { id: string; primaryAppearanceId: string }[] }; repo: { commit(s: unknown): Promise<void> } } }).d;
+      const friends = Object.fromEntries(ids.map((id) => {
+        const ch = content.content.characters.find((c) => c.id === id)!;
+        return [id, { firstCaughtAt: 'T', friendshipPoints: 1, unlockedAppearanceIds: [ch.primaryAppearanceId], activeAppearanceId: ch.primaryAppearanceId }];
+      }));
+      await content.repo.commit({ ...cur, revision: cur.revision + 1, friends, garden: { ...cur.garden, friendSlots: [ids[0] ?? null, ids[1] ?? null, ids[2] ?? null] } });
+    },
     /** E2E에서 실제 포인터로 하트를 그리기 위한 하트 선의 점들 (0~1) */
     heartPoints: () => heartPoints(HEART_DRAW.samples),
   };

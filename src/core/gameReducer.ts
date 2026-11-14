@@ -4,6 +4,7 @@ export type Phase =
   | 'BOOT'
   | 'HOME'
   | 'GARDEN'
+  | 'COLLECTION'
   | 'REWARD_CHOICE'
   | 'PAUSED'
   // 숨바꼭질 (설계서 6.1)
@@ -26,6 +27,8 @@ export type AppEvent =
   | { type: 'BOOT_OK' }
   | { type: 'OPEN_GARDEN' }
   | { type: 'GO_HOME' }
+  | { type: 'OPEN_COLLECTION' }
+  | { type: 'CLOSE_COLLECTION' }
   | { type: 'QUIT' }
   /** 부팅 직후 받지 않은 선물이 남아 있을 때 선물 선택으로 이어간다 */
   | { type: 'OPEN_REWARD' }
@@ -69,6 +72,10 @@ export function reduce(s: AppState, e: AppEvent): AppState {
       return s.phase === 'BOOT' ? to(s, 'HOME') : s;
     case 'OPEN_GARDEN':
       return s.phase === 'HOME' ? to(s, 'GARDEN') : s;
+    case 'OPEN_COLLECTION':
+      return s.phase === 'HOME' ? to(s, 'COLLECTION') : s;
+    case 'CLOSE_COLLECTION':
+      return s.phase === 'COLLECTION' ? { ...home } : s;
     case 'GO_HOME':
       return s.phase === 'GARDEN' ? { ...home } : s;
     case 'OPEN_REWARD':

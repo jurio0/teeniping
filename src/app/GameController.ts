@@ -1040,6 +1040,15 @@ export class GameController {
     this.dispatch({ type: 'OPEN_GARDEN' });
     this.emit();
   }
+  /** 도감 화면 (홈에서만). 놀이 중에는 열리지 않는다 */
+  openCollection(): void {
+    this.dispatch({ type: 'OPEN_COLLECTION' });
+    this.emit();
+  }
+  closeCollection(): void {
+    this.dispatch({ type: 'CLOSE_COLLECTION' });
+    this.emit();
+  }
   goHome(): void {
     this.dispatch({ type: 'GO_HOME' });
     this.emit();

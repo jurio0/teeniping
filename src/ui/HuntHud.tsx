@@ -31,7 +31,7 @@ export function HuntHud() {
             const ch = id ? content.characters.find((c) => c.id === id) : null;
             const a = ch ? (content.appearances.find((x) => x.id === (ui.save.friends[ch.id]?.activeAppearanceId ?? ch.primaryAppearanceId)) ?? null) : null;
             return (
-              <span key={i} className={`hunt-slot${ch ? ' found' : ''}`} data-testid={`hud-slot-${i}`}>
+              <span key={i} className={`hunt-slot${ch ? ' found' : ''}`} data-testid={`hud-slot-${i}`} data-photo={a?.renderStyle === 'card'}>
                 {ch ? <CharacterSprite appearance={a} nameKo={ch.nameKo} heightPx={36} /> : '?'}
               </span>
             );

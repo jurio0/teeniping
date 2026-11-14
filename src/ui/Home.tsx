@@ -122,9 +122,14 @@ export function Home({ onParent }: { onParent: () => void }) {
           {ui.canResume ? '이어서 놀기' : '숨바꼭질 하자'}
         </button>
         {!first && (
-          <button type="button" className="btn" data-testid="open-garden" onClick={() => controller.openGarden()}>
-            꾸미기
-          </button>
+          <div className="row">
+            <button type="button" className="btn" data-testid="open-collection" onClick={() => controller.openCollection()}>
+              도감
+            </button>
+            <button type="button" className="btn" data-testid="open-garden" onClick={() => controller.openGarden()}>
+              꾸미기
+            </button>
+          </div>
         )}
       </div>
     </div>

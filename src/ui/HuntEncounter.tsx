@@ -35,6 +35,11 @@ export function HuntEncounter() {
 
       <div className="hunt-portrait" data-testid="hunt-portrait">
         {ch && <CharacterSprite appearance={a} nameKo={ch.nameKo} heightPx={150} />}
+        {ui.newFriend && (
+          <span className={`new-friend-stamp${ui.save.settings.reducedMotion ? '' : ' animate'}`} data-testid="new-friend-stamp">
+            새 친구!
+          </span>
+        )}
       </div>
 
       <p className="instruction hud-instruction" data-testid="instruction" role="status">
