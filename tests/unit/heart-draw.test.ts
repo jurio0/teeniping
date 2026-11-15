@@ -283,4 +283,8 @@ describe('createHeartDraw: 기타', () => {
   test('kind는 heart-draw', () => {
     expect(createHeartDraw().kind).toBe('heart-draw');
   });
+  test('모양을 주지 않으면 하트이고, 주면 그 모양이 뷰에 담긴다', () => {
+    expect(createHeartDraw().view().shape).toBe('heart');
+    expect(createHeartDraw({ shape: 'star' }).view().shape).toBe('star');
+  });
 });
