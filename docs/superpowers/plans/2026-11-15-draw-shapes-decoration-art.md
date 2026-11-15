@@ -45,11 +45,11 @@
 | `museping` | `star` | | `kodiping` | `flower` |
 | `divaping` | `moon` | | `takaping` | `gem` |
 | `nangnangping` | `cloud` | | `tikiping` | `star` |
-| `nyanyangping` | `butterfly` | | `pangpangping` | `drop` |
-| `ppabamping` | `ribbon` | | `poljjakping` | `flower` |
+| `nyanyangping` | `house` | | `pangpangping` | `drop` |
+| `ppabamping` | `cupcake` | | `poljjakping` | `flower` |
 | `sigoreuping` | `heart` | | | |
 
-모양 id 16개: `heart star flower cloud moon drop leaf butterfly ribbon crown gem sun balloon umbrella apple fish`. 한국어 이름(같은 순서): 하트 별 꽃 구름 초승달 물방울 잎사귀 나비 리본 왕관 보석 해님 풍선 우산 사과 물고기.
+모양 id 16개: `heart star flower cloud moon drop leaf house cupcake crown gem sun balloon umbrella apple fish` (나비·리본은 지름길 검사를 통과하지 못해 예비안 집·컵케이크로 교체했다 — ledger Ruling 참고). 한국어 이름(같은 순서): 하트 별 꽃 구름 초승달 물방울 잎사귀 집 컵케이크 왕관 보석 해님 풍선 우산 사과 물고기.
 
 ## 장식 12종 표
 

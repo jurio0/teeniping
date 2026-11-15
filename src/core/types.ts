@@ -1,4 +1,6 @@
 export type GameMode = 'ar' | 'flat';
+import type { ShapeId } from './minigames/shapes';
+
 export type MiniGameId = 'gift' | 'bubbles' | 'memory' | 'bloom' | 'echo';
 export type Level = 0 | 1 | 2 | 3;
 export type SourceGrade = '일반' | '로열' | '레전드' | '기타·미분류';
@@ -30,6 +32,8 @@ export interface CharacterDef {
   defaultMiniGame: MiniGameId;
   allowedMiniGames: MiniGameId[];
   requestShapes: Shape[];
+  /** 캐치 때 따라 그리는 모양. 같은 친구는 늘 같은 모양이다 */
+  traceShape: ShapeId;
   nameCueId: string;
   contentProvenance: 'game-authored';
 }

@@ -1,4 +1,5 @@
 import type { CharacterDef, MiniGameId } from '../core/types';
+import type { ShapeId } from '../core/minigames/shapes';
 
 export interface RosterSource {
   appearanceId: string;
@@ -41,28 +42,30 @@ interface RosterRow {
   worldId: string;
   appearanceId: string;
   defaultMiniGame: MiniGameId;
+  /** 이 친구가 좋아하는 모양(캐치 때 따라 그린다). 게임을 위해 만든 설정이며 원작 설정이 아니다 */
+  traceShape: ShapeId;
 }
 
 export const ROSTER_ROWS: RosterRow[] = [
-  { id: 'hachuping', nameKo: '하츄핑', worldId: 'w1', appearanceId: 'hachuping-s7', defaultMiniGame: 'gift' },
-  { id: 'limeping', nameKo: '라임핑', worldId: 'w1', appearanceId: 'limeping-main', defaultMiniGame: 'gift' },
-  { id: 'lemonping', nameKo: '레몬핑', worldId: 'w1', appearanceId: 'lemonping-main', defaultMiniGame: 'bubbles' },
-  { id: 'cherryping', nameKo: '체리핑', worldId: 'w1', appearanceId: 'cherryping-main', defaultMiniGame: 'bloom' },
-  { id: 'museping', nameKo: '뮤즈핑', worldId: 'w1', appearanceId: 'museping-main', defaultMiniGame: 'echo' },
-  { id: 'divaping', nameKo: '디바핑', worldId: 'w1', appearanceId: 'divaping-main', defaultMiniGame: 'echo' },
-  { id: 'nangnangping', nameKo: '낭낭핑', worldId: 'w1', appearanceId: 'nangnangping-main', defaultMiniGame: 'gift' },
-  { id: 'nyanyangping', nameKo: '냐냥핑', worldId: 'w1', appearanceId: 'nyanyangping-main', defaultMiniGame: 'echo' },
-  { id: 'ppabamping', nameKo: '빠밤핑', worldId: 'w1', appearanceId: 'ppabamping-main', defaultMiniGame: 'bubbles' },
-  { id: 'sigoreuping', nameKo: '시고르핑', worldId: 'w1', appearanceId: 'sigoreuping-main', defaultMiniGame: 'gift' },
-  { id: 'ariaping', nameKo: '아리아핑', worldId: 'w1', appearanceId: 'ariaping-main', defaultMiniGame: 'echo' },
-  { id: 'aseoping', nameKo: '아서핑', worldId: 'w1', appearanceId: 'aseoping-main', defaultMiniGame: 'bloom' },
-  { id: 'angangping', nameKo: '앙앙핑', worldId: 'w1', appearanceId: 'angangping-main', defaultMiniGame: 'bubbles' },
-  { id: 'ingingping', nameKo: '잉잉핑', worldId: 'w1', appearanceId: 'ingingping-main', defaultMiniGame: 'gift' },
-  { id: 'kodiping', nameKo: '코디핑', worldId: 'w1', appearanceId: 'kodiping-main', defaultMiniGame: 'bloom' },
-  { id: 'takaping', nameKo: '타카핑', worldId: 'w1', appearanceId: 'takaping-main', defaultMiniGame: 'bubbles' },
-  { id: 'tikiping', nameKo: '티키핑', worldId: 'w1', appearanceId: 'tikiping-main', defaultMiniGame: 'echo' },
-  { id: 'pangpangping', nameKo: '팡팡핑', worldId: 'w1', appearanceId: 'pangpangping-main', defaultMiniGame: 'bubbles' },
-  { id: 'poljjakping', nameKo: '폴짝핑', worldId: 'w1', appearanceId: 'poljjakping-main', defaultMiniGame: 'bloom' },
+  { id: 'hachuping', nameKo: '하츄핑', worldId: 'w1', appearanceId: 'hachuping-s7', defaultMiniGame: 'gift', traceShape: 'heart' },
+  { id: 'limeping', nameKo: '라임핑', worldId: 'w1', appearanceId: 'limeping-main', defaultMiniGame: 'gift', traceShape: 'leaf' },
+  { id: 'lemonping', nameKo: '레몬핑', worldId: 'w1', appearanceId: 'lemonping-main', defaultMiniGame: 'bubbles', traceShape: 'sun' },
+  { id: 'cherryping', nameKo: '체리핑', worldId: 'w1', appearanceId: 'cherryping-main', defaultMiniGame: 'bloom', traceShape: 'apple' },
+  { id: 'museping', nameKo: '뮤즈핑', worldId: 'w1', appearanceId: 'museping-main', defaultMiniGame: 'echo', traceShape: 'star' },
+  { id: 'divaping', nameKo: '디바핑', worldId: 'w1', appearanceId: 'divaping-main', defaultMiniGame: 'echo', traceShape: 'moon' },
+  { id: 'nangnangping', nameKo: '낭낭핑', worldId: 'w1', appearanceId: 'nangnangping-main', defaultMiniGame: 'gift', traceShape: 'cloud' },
+  { id: 'nyanyangping', nameKo: '냐냥핑', worldId: 'w1', appearanceId: 'nyanyangping-main', defaultMiniGame: 'echo', traceShape: 'house' },
+  { id: 'ppabamping', nameKo: '빠밤핑', worldId: 'w1', appearanceId: 'ppabamping-main', defaultMiniGame: 'bubbles', traceShape: 'cupcake' },
+  { id: 'sigoreuping', nameKo: '시고르핑', worldId: 'w1', appearanceId: 'sigoreuping-main', defaultMiniGame: 'gift', traceShape: 'heart' },
+  { id: 'ariaping', nameKo: '아리아핑', worldId: 'w1', appearanceId: 'ariaping-main', defaultMiniGame: 'echo', traceShape: 'balloon' },
+  { id: 'aseoping', nameKo: '아서핑', worldId: 'w1', appearanceId: 'aseoping-main', defaultMiniGame: 'bloom', traceShape: 'crown' },
+  { id: 'angangping', nameKo: '앙앙핑', worldId: 'w1', appearanceId: 'angangping-main', defaultMiniGame: 'bubbles', traceShape: 'fish' },
+  { id: 'ingingping', nameKo: '잉잉핑', worldId: 'w1', appearanceId: 'ingingping-main', defaultMiniGame: 'gift', traceShape: 'umbrella' },
+  { id: 'kodiping', nameKo: '코디핑', worldId: 'w1', appearanceId: 'kodiping-main', defaultMiniGame: 'bloom', traceShape: 'flower' },
+  { id: 'takaping', nameKo: '타카핑', worldId: 'w1', appearanceId: 'takaping-main', defaultMiniGame: 'bubbles', traceShape: 'gem' },
+  { id: 'tikiping', nameKo: '티키핑', worldId: 'w1', appearanceId: 'tikiping-main', defaultMiniGame: 'echo', traceShape: 'star' },
+  { id: 'pangpangping', nameKo: '팡팡핑', worldId: 'w1', appearanceId: 'pangpangping-main', defaultMiniGame: 'bubbles', traceShape: 'drop' },
+  { id: 'poljjakping', nameKo: '폴짝핑', worldId: 'w1', appearanceId: 'poljjakping-main', defaultMiniGame: 'bloom', traceShape: 'flower' },
 ];
 
 export function buildCharacters(storyGamesOf: (characterId: string) => MiniGameId[]): CharacterDef[] {
@@ -75,6 +78,7 @@ export function buildCharacters(storyGamesOf: (characterId: string) => MiniGameI
     defaultMiniGame: r.defaultMiniGame,
     allowedMiniGames: deriveAllowedMiniGames(r.defaultMiniGame, storyGamesOf(r.id)),
     requestShapes: ['heart', 'star', 'flower'],
+    traceShape: r.traceShape,
     nameCueId: `name-${r.id}`,
     contentProvenance: 'game-authored',
   }));

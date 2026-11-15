@@ -158,3 +158,52 @@ test('완료 화면에 사진 카드(뮤즈핑·디바핑)가 들어와도 5마�
   // 상단 칸(찾은 얼굴)도 이 판에서는 보았으므로, 완료 직전 화면은 위 findOne 안에서 검사되지 않는다. 완료 화면의 5마리가 모두 보이는지 센다.
   expect(await page.locator('.friends-row > *').count()).toBe(5);
 });
+
+test('16종 모양 모두에서 그리기 화면이 잘리거나 겹치지 않고, 실제 마우스로 그려 완성된다', async ({ page }) => {
+  test.setTimeout(240_000);
+  const SHAPES: Record<string, string> = {
+    heart: 'hachuping', leaf: 'limeping', sun: 'lemonping', apple: 'cherryping', star: 'museping', moon: 'divaping', cloud: 'nangnangping',
+    house: 'nyanyangping', cupcake: 'ppabamping', balloon: 'ariaping', crown: 'aseoping', fish: 'angangping', umbrella: 'ingingping',
+    flower: 'kodiping', gem: 'takaping', drop: 'pangpangping',
+  };
+  await freshStart(page);
+  const seen: Record<string, string[]> = {};
+  for (const [shape, friend] of Object.entries(SHAPES)) {
+    // 매 모양마다 깨끗한 상태에서 시작해, 판의 첫 친구를 이 모양의 친구로 바꾸고 새로고침 → 이어하기로 그 친구를 찾는다
+    if (shape !== 'heart') await freshStart(page);
+    await startHunt(page);
+    await page.evaluate((cid) => (window as any).__tp.setFirstFriend(cid), friend);
+    await page.goto('/?fakear=1');
+    await page.waitForSelector('[data-testid="home"]');
+    await page.click('[data-testid="primary-action"]');
+    await page.waitForSelector('[data-testid="hunt-hiding"]');
+    await hide(page, await page.evaluate(() => (window as any).__tp.state().hunt.totalToHide));
+    await page.click('[data-testid="begin-seeking"]');
+    await page.waitForSelector('[data-testid="hunt-hud"]');
+    await setCamera(page, [0, 0, -1]);
+    const vp = page.viewportSize()!;
+    await page.mouse.click(vp.width / 2, vp.height / 2);
+    await page.waitForSelector('[data-testid="hunt-encounter"]');
+    await solve(page); // 부탁만
+    const area = page.locator('[data-testid="heart-draw"]');
+    await area.waitFor();
+    // 눌린 친구가 지정한 친구인지 먼저 확인한다(아니면 이 테스트의 설정이 틀린 것이다)
+    expect(await page.evaluate(() => (window as any).__tp.controller.getState().lastCaughtId), `${shape}: 눌린 친구`).toBe(friend);
+    expect(await area.getAttribute('data-shape'), friend).toBe(shape);
+    const p = await problems(page);
+    if (p.length) seen[shape] = p;
+    // 실제 마우스로 그 모양을 따라 그린다
+    const box = (await area.boundingBox())!;
+    const pts: { x: number; y: number }[] = await page.evaluate((s) => (window as any).__tp.heartPoints(s), shape);
+    const at = (q: { x: number; y: number }) => ({ x: box.x + (0.06 + q.x * 0.88) * box.width, y: box.y + (0.06 + q.y * 0.88) * box.height });
+    const f = at(pts[0]!);
+    await page.mouse.move(f.x, f.y);
+    await page.mouse.down();
+    for (const q of pts.slice(1)) { const a = at(q); await page.mouse.move(a.x, a.y, { steps: 2 }); }
+    await page.mouse.up();
+    await flush(page);
+    await page.waitForSelector('[data-testid="hunt-hud"], [data-testid="hunt-complete"]');
+    // 다음 모양은 setFirstFriend가 판을 처음 상태(모두 못 찾음, 친구 기록 비움)로 되돌려 시작한다
+  }
+  expect(seen).toEqual({});
+});

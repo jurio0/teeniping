@@ -54,7 +54,8 @@ test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실
     expect(box.width).toBeGreaterThanOrEqual(64);
     expect(box.height).toBeGreaterThanOrEqual(64);
     // 점선 하트의 SVG는 영역 안쪽 6%~94%에 놓인다
-    const pts: { x: number; y: number }[] = await page.evaluate(() => (window as any).__tp.heartPoints());
+    const shape: string = await area.getAttribute('data-shape') as string;
+    const pts: { x: number; y: number }[] = await page.evaluate((s) => (window as any).__tp.heartPoints(s), shape);
     const at = (p: { x: number; y: number }) => ({ x: box.x + (0.06 + p.x * 0.88) * box.width, y: box.y + (0.06 + p.y * 0.88) * box.height });
     const first = at(pts[0]!);
     await page.mouse.move(first.x, first.y);

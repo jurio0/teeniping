@@ -10,7 +10,7 @@ const BASE_CUES: Record<string, string> = {
   memory: '반짝이는 순서를 보고 눌러 줘.',
   bloom: '물방울을 꾹 눌러 줘.',
   echo: '친구와 같은 그림을 눌러 줘.',
-  capture: '하트를 따라 그려 줘!',
+  capture: '모양을 따라 그려 줘!',
   success: '도와줘서 고마워!',
   hint: '같이 해 볼까?',
   pauseTracking: '친구가 잘 보이게 잠깐 기다려 줘.',

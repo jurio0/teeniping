@@ -1,4 +1,5 @@
 import type { GameContent } from '../core/types';
+import { SHAPE_IDS } from '../core/minigames/shapes';
 
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -41,6 +42,14 @@ export function checkContent(c: GameContent, knownCues?: ReadonlySet<string>): s
     }
     if (knownCues && !knownCues.has(e.introCueId)) errs.push(`episode ${e.id}: missing cue ${e.introCueId}`);
   }
+
+  const shapeUse = new Map<string, number>();
+  for (const ch of c.characters) {
+    if (!(SHAPE_IDS as readonly string[]).includes(ch.traceShape as string)) errs.push(`character ${ch.id}: unknown trace shape ${String(ch.traceShape)}`);
+    else shapeUse.set(ch.traceShape, (shapeUse.get(ch.traceShape) ?? 0) + 1);
+  }
+  for (const [shape, n] of shapeUse) if (n > 2) errs.push(`trace shape ${shape} is used by ${n} characters (max 2)`);
+  for (const id of SHAPE_IDS) if (!shapeUse.has(id)) errs.push(`trace shape ${id} is not used by any character`);
 
   for (const ch of c.characters) {
     if (!worlds.has(ch.worldId)) errs.push(`character ${ch.id}: unknown world ${ch.worldId}`);

@@ -239,7 +239,8 @@
 .heart-draw.help-1 .heart-outline { stroke: var(--yellow, #ffe49a); stroke-width: 3.4; animation: heart-glow 1.1s ease-in-out infinite; }
 .heart-draw.help-2 .heart-outline { stroke: var(--yellow, #ffe49a); stroke-width: 3.6; }
 .heart-draw.done .heart-covered { stroke: var(--yellow, #ffe49a); }
-.heart-demo-finger { fill: var(--yellow, #ffe49a); stroke: #fff; stroke-width: 1; offset-path: path('M50,26 C50,10 20,8 12,32 C6,52 32,72 50,92 C68,72 94,52 88,32 C80,8 50,10 50,26 Z'); animation: heart-finger 3.2s linear infinite; }
+.heart-demo-finger { fill: var(--yellow, #ffe49a); stroke: #fff; stroke-width: 1; animation: heart-finger 3.2s linear infinite; } /* offset-path는 HeartDrawPanel이 지금 모양의 윤곽선으로 주입한다 */
+.shape-hint { font-weight: 800; font-size: 18px; margin-bottom: 4px; }
 @keyframes heart-glow { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @keyframes heart-finger { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @media (prefers-reduced-motion: reduce) { .heart-draw.help-1 .heart-outline, .heart-demo-finger { animation: none; } }

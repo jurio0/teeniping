@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { CHARACTERS, COLLECTION_IDS, deriveAllowedMiniGames, EPISODES, DECORATIONS, WORLDS, ROSTER_SOURCES, getContent } from '../../src/content';
 import { checkContent } from '../../src/content/checks';
 import { GAME_CONFIG } from '../../src/core/config';
+import { SHAPE_IDS } from '../../src/core/minigames/shapes';
 
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -10,6 +11,37 @@ const SEASON7_IDS = [
   'nangnangping', 'nyanyangping', 'ppabamping', 'sigoreuping', 'ariaping', 'aseoping',
   'angangping', 'ingingping', 'kodiping', 'takaping', 'tikiping', 'pangpangping', 'poljjakping',
 ];
+
+const TRACE_SHAPES: Record<string, string> = {
+  hachuping: 'heart', limeping: 'leaf', lemonping: 'sun', cherryping: 'apple', museping: 'star', divaping: 'moon',
+  nangnangping: 'cloud', nyanyangping: 'house', ppabamping: 'cupcake', sigoreuping: 'heart', ariaping: 'balloon', aseoping: 'crown',
+  angangping: 'fish', ingingping: 'umbrella', kodiping: 'flower', takaping: 'gem', tikiping: 'star', pangpangping: 'drop', poljjakping: 'flower',
+};
+
+describe('친구별 따라 그릴 모양', () => {
+  test('19마리의 모양이 표와 같다', () => {
+    for (const c of CHARACTERS) expect(c.traceShape, c.id).toBe(TRACE_SHAPES[c.id]);
+    expect(CHARACTERS).toHaveLength(Object.keys(TRACE_SHAPES).length);
+  });
+  test('16종 모양이 모두 최소 한 친구에게 쓰이고, 어느 모양도 3마리 이상이 쓰지 않는다', () => {
+    const count = new Map<string, number>();
+    for (const c of CHARACTERS) count.set(c.traceShape, (count.get(c.traceShape) ?? 0) + 1);
+    expect([...count.keys()].sort()).toEqual([...SHAPE_IDS].sort());
+    for (const [shape, n] of count) expect(n, shape).toBeLessThanOrEqual(2);
+  });
+  test('checkContent는 모양이 없거나 모르는 모양인 친구를 잡는다', () => {
+    const c = getContent();
+    const none = { ...c, characters: c.characters.map((ch) => (ch.id === 'limeping' ? { ...ch, traceShape: undefined as never } : ch)) };
+    expect(checkContent(none).join('\n')).toMatch(/limeping.*trace/i);
+    const bad = { ...c, characters: c.characters.map((ch) => (ch.id === 'limeping' ? { ...ch, traceShape: 'nope' as never } : ch)) };
+    expect(checkContent(bad).join('\n')).toMatch(/limeping.*trace/i);
+  });
+  test('checkContent는 한 모양을 3마리가 쓰거나 쓰이지 않는 모양이 있으면 잡는다', () => {
+    const c = getContent();
+    const three = { ...c, characters: c.characters.map((ch) => (['limeping', 'lemonping', 'cherryping'].includes(ch.id) ? { ...ch, traceShape: 'leaf' as const } : ch)) };
+    expect(checkContent(three).join('\n')).toMatch(/leaf/);
+  });
+});
 
 describe('7기 콘텐츠', () => {
   const w1 = EPISODES.filter((e) => e.worldId === 'w1').sort((a, b) => a.order - b.order);

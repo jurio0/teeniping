@@ -3,6 +3,7 @@ import { getContent } from '../../src/content';
 import { createAudioService } from '../../src/audio/AudioService';
 import { GameController, type ControllerDeps } from '../../src/app/GameController';
 import { createHeartDraw } from '../../src/core/minigames/heartDraw';
+import type { ShapeId } from '../../src/core/minigames/shapes';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { fakeCamera, makeFakeAR, type FakeAR } from '../helpers/fakeAR';
 import type { V3 } from '../../src/core/hunt/types';
@@ -32,6 +33,12 @@ async function hideAll(c: GameController, ar: FakeAR, count = 5): Promise<void> 
   for (let i = 0; i < count; i++) hideAt(c, ar, i * 1.2, -3);
 }
 const hunt = (c: GameController) => c.getState().hunt!;
+/** 지정한 모양의 점열을 따라가는 draw 입력 열 */
+const shapeTrace = (shape: ShapeId): { x: number; y: number; phase: 'start' | 'move' | 'end' }[] =>
+  createHeartDraw({ shape }).debugSolution().map((a) => {
+    const d = a as { x: number; y: number; phase: 'start' | 'move' | 'end' };
+    return { x: d.x, y: d.y, phase: d.phase };
+  });
 /** 하트 점열을 따라가는 draw 입력 열 (core의 debugSolution과 같은 선) */
 const heartTrace = (): { x: number; y: number; phase: 'start' | 'move' | 'end' }[] =>
   createHeartDraw().debugSolution().map((a) => {
@@ -188,6 +195,37 @@ describe('한 마리 찾기: 부탁 → 캐치 → 저장 (Review Focus 3)', () 
     expect(cap.covered).toHaveLength(96);
     expect(cap.progress).toBe(0);
     expect(cap.done).toBe(false);
+  });
+  test('캐치 단계의 모양은 지금 찾은 친구의 모양이다 (시드를 바꿔 서로 다른 모양의 친구들로 확인)', async () => {
+    const seen = new Set<string>();
+    for (const seed of [1, 3, 4, 6]) {
+      const { c, ar } = await mk(makeFakeAR(), new MemoryRepository(content), { newSeed: () => seed });
+      await c.startHuntRound(root());
+      await hideAll(c, ar);
+      c.beginSeeking();
+      stand(ar, [0, 0, -1]);
+      c.tapWorld({ x: 200, y: 200 }, c.getState().epoch);
+      c.debugSolveStep(); // 부탁 → 그리기
+      const caught = c.getState().lastCaughtId!;
+      const want = content.characters.find((x) => x.id === caught)!.traceShape;
+      expect(c.getState().capture!.shape, caught).toBe(want);
+      seen.add(want);
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(3); // 정말 여러 모양이 나왔다
+  });
+  // 허용 반경(0.18)이 넉넉해서 비슷한 크기의 다른 모양을 따라 그어도 완성될 수 있다(틀릴 수 없다는 원칙). 그래서 "다른 모양은 안 된다"고
+  // 요구하지 않는다. 대신 그 친구의 모양을 따라 그리면 반드시 완성되고, 모양과 상관없는 곧은 선 하나로는 완성되지 않음을 확인한다.
+  test('그 친구의 모양을 따라 그리면 완성되어 저장된다. 곧은 선 하나로는 완성되지 않는다', async () => {
+    const { c } = await inEncounter();
+    c.debugSolveStep();
+    const shape = c.getState().capture!.shape;
+    const epoch = c.getState().epoch;
+    for (let i = 0; i <= 40; i++) c.draw(0.1 + (0.8 * i) / 40, 0.5, i === 0 ? 'start' : i === 40 ? 'end' : 'move', epoch);
+    expect(c.getState().capture!.done).toBe(false);
+    for (const a of shapeTrace(shape)) c.draw(a.x, a.y, a.phase, epoch);
+    await c.flush();
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(Object.keys(c.getState().save.friends)).toHaveLength(1);
   });
   test('하트를 따라 그리면 캐치가 저장되고 찾기로 돌아간다', async () => {
     const { c } = await inEncounter();

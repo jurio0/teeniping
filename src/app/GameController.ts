@@ -778,7 +778,9 @@ export class GameController {
   /** 부탁이 끝났을 때 하트 캐치 단계로 */
   private afterHuntRequest(): void {
     this.pendingCatchResult = this.mini!.result();
-    this.capture = createHeartDraw();
+    // 따라 그리는 모양은 지금 만난 친구가 좋아하는 모양이다(같은 친구는 늘 같은 모양)
+    const meeting = this.save.activeRun!.slots[this.huntSlot!]!.characterId;
+    this.capture = createHeartDraw({ shape: this.d.content.characters.find((c) => c.id === meeting)?.traceShape });
     const r = this.save.activeRun!;
     this.captureSlot = { runId: r.id, slotIndex: this.huntSlot! };
     this.huntEncounterStage = 'capture';

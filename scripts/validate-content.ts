@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadManifest, resolveOnDisk } from './lib/manifest';
 import { CUES } from '../src/audio/cues';
 import { checkContent } from '../src/content/checks';
+import { getContent } from '../src/content';
 import type { GameContent } from '../src/core/types';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +35,10 @@ if (!existsSync(contentPath)) {
     else if (createHash('sha256').update(readFileSync(file)).digest('hex') !== a.sourceSha256) errors.push(`built asset sha mismatch: ${a.assetUrl}`);
   }
   errors.push(...checkContent(content, new Set(Object.keys(CUES))));
+  // 산출물이 오래되지 않았는가: 소스에서 지금 만든 콘텐츠와 캐릭터·장식 정의가 같아야 한다(빌드 뒤 소스만 바뀐 경우를 잡는다)
+  const fresh = getContent(content.appearances, content.contentVersion);
+  if (JSON.stringify(content.characters) !== JSON.stringify(fresh.characters)) errors.push('public/game-content.json의 characters가 소스와 다릅니다 — npm run assets:build 를 다시 실행하세요');
+  if (JSON.stringify(content.decorations) !== JSON.stringify(fresh.decorations)) errors.push('public/game-content.json의 decorations가 소스와 다릅니다 — npm run assets:build 를 다시 실행하세요');
 }
 
 if (errors.length > 0) {

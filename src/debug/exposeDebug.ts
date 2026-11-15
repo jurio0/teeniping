@@ -1,6 +1,6 @@
 import type { GameController } from '../app/GameController';
 import type { FakeArHandle } from './fakeArRuntime';
-import { heartPoints } from '../core/minigames/heartDraw';
+import { shapePoints, type ShapeId } from '../core/minigames/shapes';
 import { HEART_DRAW } from '../core/config';
 
 /**
@@ -26,7 +26,19 @@ export function exposeDebug(controller: GameController, fakeAr?: FakeArHandle): 
       }));
       await content.repo.commit({ ...cur, revision: cur.revision + 1, friends, garden: { ...cur.garden, friendSlots: [ids[0] ?? null, ids[1] ?? null, ids[2] ?? null] } });
     },
+    /** E2E용: 지금 판의 첫 친구를 지정한 친구로 바꾸고 모두 아직 못 찾은 상태로 되돌려 저장한다(새로고침 뒤 이어하기로 반영). 친구 기록은 비운다 */
+    setFirstFriend: async (characterId: string) => {
+      const d = (controller as unknown as { d: { repo: { load(): Promise<{ kind: string; save?: any }>; commit(s: unknown): Promise<void> } } }).d;
+      const r = await d.repo.load();
+      if (r.kind !== 'ok' || !r.save?.activeRun) throw new Error('no active run');
+      const cur = r.save;
+      await d.repo.commit({
+        ...cur, revision: cur.revision + 1, friends: {},
+        activeRun: { ...cur.activeRun, completedSlots: [], activeSlotIndex: 0, slots: cur.activeRun.slots.map((s: any, i: number) => (i === 0 ? { ...s, characterId } : s)) },
+      });
+    },
     /** E2E에서 실제 포인터로 하트를 그리기 위한 하트 선의 점들 (0~1) */
-    heartPoints: () => heartPoints(HEART_DRAW.samples),
+    /** 지금 캐치 중인 모양(없으면 지정한 모양, 그것도 없으면 하트)의 점열 */
+    heartPoints: (shape?: string) => shapePoints((shape ?? controller.getState().capture?.shape ?? 'heart') as ShapeId, HEART_DRAW.samples),
   };
 }
