@@ -93,11 +93,14 @@ export function createHeartDraw(p: { shape?: ShapeId } = {}): MiniSession<HeartD
     act(a: MiniAction) {
       if (done) return;
       if (a.type === 'help') {
+        const before = helpStage;
         if (helpStage < 2) helpStage = (helpStage + 1) as 1 | 2;
         result.hintUsed = true;
         result.manualAssist = true;
         idleMs = 0;
-        if (helpStage === 2) {
+        // 자동 그리기는 도움이 1단계에서 2단계로 *바뀌는 순간에만* 시작한다. 이미 돌고 있을 때 다시 눌러도 처음으로 되돌리지 않는다
+        // (6살이 도와줘를 연타해도 2초 안에 끝난다).
+        if (before < 2 && helpStage === 2) {
           result.autoAssist = true;
           autoRunning = true;
           autoElapsed = 0;

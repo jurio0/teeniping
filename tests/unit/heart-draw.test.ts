@@ -221,6 +221,30 @@ describe('createHeartDraw: 도와줘와 시범', () => {
     for (let i = 0; i < 5; i++) s.act({ type: 'help' });
     expect(s.view().helpStage).toBe(2);
   });
+  test('도와줘를 계속 연타해도 자동 그리기가 처음으로 되돌아가지 않고 제시간에 끝난다 (리뷰 Important)', () => {
+    const s = createHeartDraw();
+    s.act({ type: 'help' });
+    s.act({ type: 'help' });
+    // 450ms마다 도와줘를 누른다(6살의 연타). 2초 + 여유 안에 끝나야 한다
+    let t = 0;
+    while (t < HEART_DRAW.autoSecondsMs + 600 && !s.done) {
+      s.tick(50);
+      t += 50;
+      if (t % 450 === 0) s.act({ type: 'help' });
+    }
+    expect(s.done).toBe(true);
+  });
+  test('자동 그리기가 도는 중의 도와줘는 진행을 되돌리지 않는다', () => {
+    const s = createHeartDraw();
+    s.act({ type: 'help' });
+    s.act({ type: 'help' });
+    s.tick(800);
+    const before = s.view().progress;
+    s.act({ type: 'help' });
+    s.tick(50);
+    expect(s.view().progress).toBeGreaterThanOrEqual(before);
+    expect(s.view().autoRunning).toBe(true);
+  });
   test('자동 그리기 도중 손으로 그려도 문제없이 끝난다', () => {
     const s = createHeartDraw();
     s.act({ type: 'help' });
