@@ -88,10 +88,20 @@ describe('7기 콘텐츠', () => {
     for (const n of Object.values(count)) expect(n).toBeGreaterThanOrEqual(3);
   });
 
-  test('장식은 6개이며 고정 순서', () => {
+  test('장식은 12개이며 고정 순서. 기존 6개의 id와 이름은 그대로다 (옛 저장 호환)', () => {
     expect(DECORATIONS.filter((d) => d.worldId === 'w1').map((d) => d.id)).toEqual([
       'w1-flower-pot', 'w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp', 'w1-tiny-gate', 'w1-picnic-mat',
+      'w1-rainbow', 'w1-balloons', 'w1-fountain', 'w1-swing', 'w1-star-lamp', 'w1-mushroom-house',
     ]);
+    expect(DECORATIONS.slice(0, 6).map((d) => d.nameKo)).toEqual(['꽃화분', '하트벤치', '리본나무', '꽃잎등', '작은문', '돗자리']);
+    expect(DECORATIONS.slice(6).map((d) => d.nameKo)).toEqual(['무지개', '풍선', '분수', '그네', '별등', '버섯집']);
+    expect(new Set(DECORATIONS.map((d) => d.nameKo)).size).toBe(12);
+  });
+  test('checkContent는 장식이 12개가 아니면 잡는다', () => {
+    const c = getContent();
+    const eleven = { ...c, decorations: c.decorations.slice(0, 11) };
+    expect(checkContent(eleven).join('\n')).toMatch(/12 decorations/);
+    expect(checkContent(c)).toEqual([]);
   });
 
   test('모든 ID는 kebab-case', () => {

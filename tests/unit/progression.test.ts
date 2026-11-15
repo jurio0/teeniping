@@ -171,17 +171,39 @@ describe('decorationCandidates', () => {
     expect(decorationCandidates(owned(['w1-flower-pot', 'w1-ribbon-tree'], ['w1-flower-pot', 'w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp']), 'w1', content)).toEqual(['w1-tiny-gate', 'w1-picnic-mat']);
   });
   test('미제시가 모자라면 가장 오래전에 제시한 순으로 채운다', () => {
-    const s = owned(['w1-flower-pot', 'w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp'], ['w1-flower-pot', 'w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp', 'w1-picnic-mat']);
-    expect(decorationCandidates(s, 'w1', content)).toEqual(['w1-tiny-gate', 'w1-picnic-mat']);
+    // 미제시가 하나도 남지 않은 상태를 만든다: 12개 중 가진 4개를 뺀 나머지 8개를 모두 이미 제시한 것으로 두고 picnic-mat를 가장 먼저 제시했다고 한다
+    const have = ['w1-flower-pot', 'w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp'];
+    const rest = content.decorations.map((d) => d.id).filter((id) => !have.includes(id));
+    const offered = [...have, 'w1-picnic-mat', ...rest.filter((id) => id !== 'w1-picnic-mat')];
+    expect(decorationCandidates(owned(have, offered), 'w1', content)).toEqual(['w1-picnic-mat', rest.filter((id) => id !== 'w1-picnic-mat')[0]]);
   });
   test('모두 제시한 적 있으면 가장 오래전에 제시한 순', () => {
-    const all = ['w1-flower-pot', 'w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp', 'w1-tiny-gate', 'w1-picnic-mat'];
+    const all = content.decorations.map((d) => d.id);
     expect(decorationCandidates(owned([], ['w1-heart-bench', 'w1-flower-pot', ...all.slice(2)]), 'w1', content)).toEqual(['w1-heart-bench', 'w1-flower-pot']);
   });
   test('마지막 하나만 남으면 후보 1개, 전부 가졌으면 빈 목록', () => {
-    const five = ['w1-flower-pot', 'w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp', 'w1-tiny-gate'];
-    expect(decorationCandidates(owned(five), 'w1', content)).toEqual(['w1-picnic-mat']);
-    expect(decorationCandidates(owned([...five, 'w1-picnic-mat']), 'w1', content)).toEqual([]);
+    const all = content.decorations.map((d) => d.id);
+    expect(decorationCandidates(owned(all.slice(0, 11)), 'w1', content)).toEqual([all[11]]);
+    expect(decorationCandidates(owned(all), 'w1', content)).toEqual([]);
+  });
+  test('12개를 모두 모을 때까지 후보가 2개씩 줄어들며 이어지고(12→…→1), 한 번도 같은 것을 두 번 소유하지 않는다', () => {
+    const all = content.decorations.map((d) => d.id);
+    let have: string[] = [];
+    let offered: string[] = [];
+    const rounds: number[] = [];
+    while (have.length < 12) {
+      const cand = decorationCandidates(owned(have, offered), 'w1', content);
+      expect(cand.length).toBeGreaterThanOrEqual(1);
+      expect(cand.length).toBeLessThanOrEqual(2);
+      for (const c of cand) expect(have).not.toContain(c);
+      rounds.push(cand.length);
+      offered = [...offered.filter((id) => !cand.includes(id)), ...cand];
+      have = [...have, cand[0]!]; // 아이가 첫째를 고른다
+      expect(rounds.length).toBeLessThan(40);
+    }
+    expect(new Set(have).size).toBe(12);
+    expect(have.sort()).toEqual([...all].sort());
+    expect(rounds.at(-1)).toBe(1); // 마지막 선택지는 후보 1개
   });
 });
 
@@ -218,7 +240,9 @@ describe('꽃잎 교환', () => {
   test('후보는 해금된 정원의 미소유 장식 전체', () => {
     const s = beginPetalRedemption(withPetals(3, { ownedDecorationIds: ['w1-flower-pot'] }), content);
     expect(s.pendingReward!.kind).toBe('petal-redemption');
-    expect(s.pendingReward!.candidateIds).toEqual(['w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp', 'w1-tiny-gate', 'w1-picnic-mat']);
+    // 12개 중 이미 가진 꽃화분을 뺀 11개가 고정 id 순서로 모두 나온다 (새 장식 6개 포함)
+    expect(s.pendingReward!.candidateIds).toEqual(content.decorations.map((d) => d.id).filter((id) => id !== 'w1-flower-pot'));
+    expect(s.pendingReward!.candidateIds).toHaveLength(11);
     expect(s.petals).toBe(3);
   });
   test('선택하면 정확히 꽃잎 3개를 차감하고 그 장식을 얻는다', () => {

@@ -22,7 +22,7 @@ export function checkContent(c: GameContent, knownCues?: ReadonlySet<string>): s
   for (const w of c.worlds) {
     const eps = c.episodes.filter((e) => e.worldId === w.id).sort((a, b) => a.order - b.order);
     if (eps.length !== 3) errs.push(`world ${w.id}: expected 3 episodes, got ${eps.length}`);
-    if (c.decorations.filter((d) => d.worldId === w.id).length !== 6) errs.push(`world ${w.id}: expected 6 decorations`);
+    if (c.decorations.filter((d) => d.worldId === w.id).length !== 12) errs.push(`world ${w.id}: expected 12 decorations`);
     const letters = eps.flatMap((e) => e.encounterSlots.map((s) => s.characterId));
     const worldChars = c.characters.filter((x) => x.worldId === w.id).map((x) => x.id);
     // 숨바꼭질 전용 친구는 이야기에 나오지 않는다. 이야기에 나오는 친구는 모두 이 월드 소속이어야 한다.

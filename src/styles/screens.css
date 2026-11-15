@@ -296,3 +296,17 @@
 @keyframes confetti-fall { from { transform: translateY(0) rotate(0deg); opacity: 1; } to { transform: translateY(110vh) rotate(540deg); opacity: 0.9; } }
 [data-reduced-motion='true'] .pop-in, [data-reduced-motion='true'] .new-friend-stamp { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pop-in, .confetti, .new-friend-stamp.animate { animation: none; } .confetti-layer { display: none; } }
+
+/* 장식 그림(정원 칸·보관함·선물 화면). 그림은 SVG라 어떤 크기에서도 또렷하다 */
+.deco-svg { display: inline-grid; place-items: center; flex: none; }
+.deco-svg svg { display: block; overflow: visible; }
+.slot .deco-svg { max-width: 100%; }
+.reward-option .deco-svg { margin-bottom: 2px; }
+.deco-sway { animation: deco-sway 3.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.deco-twinkle { animation: deco-twinkle 2.4s ease-in-out infinite; }
+@keyframes deco-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes deco-twinkle { 0%, 100% { filter: brightness(1); transform: scale(1); } 50% { filter: brightness(1.12); transform: scale(1.05); } }
+[data-reduced-motion='true'] .deco-sway, [data-reduced-motion='true'] .deco-twinkle { animation: none; }
+@media (prefers-reduced-motion: reduce) { .deco-sway, .deco-twinkle { animation: none; } }
+/* 선물 고르기: 후보가 많은 꽃잎 교환 화면은 한 줄에 둘씩 작게 */
+.reward-option span { text-align: center; }

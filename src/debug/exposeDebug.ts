@@ -18,13 +18,25 @@ export function exposeDebug(controller: GameController, fakeAr?: FakeArHandle): 
     controller,
     /** E2E/눈 확인용: 지정한 친구들을 이미 만난 것으로 저장한다(정원 칸에도 앞의 3마리를 배치). 새로고침 뒤 반영된다 */
     seedFriends: async (ids: string[]) => {
-      const cur = controller.getState().save;
-      const content = (controller as unknown as { d: { content: { characters: { id: string; primaryAppearanceId: string }[] }; repo: { commit(s: unknown): Promise<void> } } }).d;
+      const d = (controller as unknown as { d: { content: { characters: { id: string; primaryAppearanceId: string }[] }; repo: { load(): Promise<{ kind: string; save?: any }>; commit(s: unknown): Promise<void> } } }).d;
+      // 저장소에 이미 있는 최신 저장 위에 쓴다(없으면 지금 메모리의 저장). revision은 저장된 값 + 1이어야 한다
+      const r = await d.repo.load();
+      const cur = r.kind === 'ok' ? r.save : controller.getState().save;
       const friends = Object.fromEntries(ids.map((id) => {
-        const ch = content.content.characters.find((c) => c.id === id)!;
+        const ch = d.content.characters.find((c) => c.id === id)!;
         return [id, { firstCaughtAt: 'T', friendshipPoints: 1, unlockedAppearanceIds: [ch.primaryAppearanceId], activeAppearanceId: ch.primaryAppearanceId }];
       }));
-      await content.repo.commit({ ...cur, revision: cur.revision + 1, friends, garden: { ...cur.garden, friendSlots: [ids[0] ?? null, ids[1] ?? null, ids[2] ?? null] } });
+      const revision = r.kind === 'ok' ? cur.revision + 1 : Math.max(1, cur.revision + 1);
+      await d.repo.commit({ ...cur, revision, friends, garden: { ...cur.garden, friendSlots: [ids[0] ?? null, ids[1] ?? null, ids[2] ?? null] } });
+    },
+    /** E2E/눈 확인용: 장식을 소유하고 앞의 `placed`개를 정원 칸에 놓는다. 친구 기록(seedFriends)은 그대로 둔다. 새로고침 뒤 반영된다 */
+    seedDecorations: async (ids: string[], placed = 6) => {
+      const d = (controller as unknown as { d: { repo: { load(): Promise<{ kind: string; save?: any }>; commit(s: unknown): Promise<void> } } }).d;
+      const r = await d.repo.load();
+      if (r.kind !== 'ok') throw new Error('먼저 seedFriends 등으로 저장을 만들어야 한다');
+      const cur = r.save;
+      const slots = Array(6).fill(null).map((_, i) => (i < placed ? (ids[i] ?? null) : null));
+      await d.repo.commit({ ...cur, revision: cur.revision + 1, ownedDecorationIds: ids, garden: { ...cur.garden, decorationSlots: slots } });
     },
     /** E2E용: 지금 판의 첫 친구를 지정한 친구로 바꾸고 모두 아직 못 찾은 상태로 되돌려 저장한다(새로고침 뒤 이어하기로 반영). 친구 기록은 비운다 */
     setFirstFriend: async (characterId: string) => {

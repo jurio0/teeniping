@@ -17,10 +17,22 @@ async function problems(page: Page): Promise<string[]> {
     const buttons = [...document.querySelectorAll('button')].filter((b) => rect(b).width > 0);
     for (const b of buttons) {
       const r = rect(b);
-      if (r.right > W + 0.5 || r.left < -0.5 || r.bottom > H + 0.5 || r.top < -0.5) out.push(`화면 밖: ${name(b)}`);
-      const range = document.createRange();
-      range.selectNodeContents(b);
-      const lines = new Set([...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0 && q.height < 60).map((q) => Math.round(q.top / 6)));
+      // 스크롤되는 화면(.screen의 overflow-y: auto) 안의 버튼이 세로로 보이는 영역 밖인 것은 스크롤하면 닿으므로 잘림이 아니다. 가로로 넘치는 것만 잘림이다
+      const scroller = b.closest('.screen') as HTMLElement | null;
+      const scrolls = !!scroller && scroller.scrollHeight > scroller.clientHeight + 1;
+      const outX = r.right > W + 0.5 || r.left < -0.5;
+      const outY = r.bottom > H + 0.5 || r.top < -0.5;
+      if (outX || (outY && !scrolls)) out.push(`화면 밖: ${name(b)}`);
+      // 글자가 한 줄인지: 버튼 안의 "글자 노드"만 잰다(그림 SVG가 위에 있어도 글자 줄 수는 그대로 1이어야 한다)
+      const textRects: DOMRect[] = [];
+      const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.textContent!.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        textRects.push(...range.getClientRects());
+      }
+      const lines = new Set(textRects.filter((q) => q.width > 0 && q.height > 0 && q.height < 60).map((q) => Math.round(q.top / 6)));
       if (b.textContent!.trim().length > 0 && b.textContent!.trim().length <= 6 && lines.size > 1) out.push(`글자 꺾임: ${name(b)}`);
     }
     const cap = document.querySelector('.caption');
@@ -205,5 +217,33 @@ test('16종 모양 모두에서 그리기 화면이 잘리거나 겹치지 않�
     await page.waitForSelector('[data-testid="hunt-hud"], [data-testid="hunt-complete"]');
     // 다음 모양은 setFirstFriend가 판을 처음 상태(모두 못 찾음, 친구 기록 비움)로 되돌려 시작한다
   }
+  expect(seen).toEqual({});
+});
+
+test('장식 12개를 모두 가져도 정원·보관함·선물 고르기 화면이 잘리거나 겹치지 않는다 (스크롤은 허용)', async ({ page }) => {
+  const ids = ['w1-flower-pot', 'w1-rainbow', 'w1-mushroom-house', 'w1-swing', 'w1-star-lamp', 'w1-balloons', 'w1-fountain', 'w1-heart-bench', 'w1-ribbon-tree', 'w1-petal-lamp', 'w1-tiny-gate', 'w1-picnic-mat'];
+  await freshStart(page);
+  await page.evaluate(async (l) => { await (window as any).__tp.seedFriends(['hachuping', 'limeping', 'museping']); await (window as any).__tp.seedDecorations(l, 6); }, ids);
+  await page.goto('/?fakear=1');
+  await page.waitForSelector('[data-testid="home"]');
+  await page.click('[data-testid="open-garden"]');
+  await page.waitForSelector('[data-testid="garden"]');
+  const seen: Record<string, string[]> = {};
+  const p = await problems(page);
+  if (p.length) seen.garden = p;
+  expect(await page.locator('[data-deco]').count()).toBeGreaterThanOrEqual(12);
+  // 그림이 칸을 넘치지 않는다: 정원 칸의 그림은 칸 안에 들어 있다
+  const overflow = await page.evaluate(() => {
+    const bad: string[] = [];
+    for (const slot of document.querySelectorAll('[data-testid^="deco-slot-"]')) {
+      const s = slot.getBoundingClientRect();
+      for (const d of slot.querySelectorAll('[data-deco]')) {
+        const r = d.getBoundingClientRect();
+        if (r.left < s.left - 1 || r.right > s.right + 1 || r.top < s.top - 1 || r.bottom > s.bottom + 1) bad.push(slot.getAttribute('data-testid')!);
+      }
+    }
+    return bad;
+  });
+  expect(overflow).toEqual([]);
   expect(seen).toEqual({});
 });

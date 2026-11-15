@@ -4,13 +4,13 @@ import { reactionLevel } from '../core/progression';
 import type { SaveV1 } from '../core/types';
 import { CharacterSprite } from '../render/CharacterSprite';
 import { useApp, useUi } from '../app/store';
-import { FlowerIcon, HeartIcon, StarIcon } from './icons';
+import { HeartIcon, StarIcon } from './icons';
+import { DecorationArt } from './decorationArt';
 import { GearButton } from './Home';
 
 type Selected = { kind: 'decoration'; id: string } | { kind: 'friend'; id: string } | null;
 
 const GREETING: Record<number, string> = { 0: '', 1: '안녕!', 2: '안녕! 반가워!', 3: '우리 최고의 친구야!' };
-const TINTS = ['var(--pink)', 'var(--mint)', 'var(--lavender)', 'var(--yellow)', 'var(--pink)', 'var(--mint)'];
 
 export function Garden({ onParent }: { onParent: () => void }) {
   const { controller, content, audio } = useApp();
@@ -99,9 +99,7 @@ export function Garden({ onParent }: { onParent: () => void }) {
               onClick={() => target && void placeHere('decoration', slot)}
             >
               {id ? (
-                <span className="deco-art" style={{ background: TINTS[slot % TINTS.length] }}>
-                  <FlowerIcon />
-                </span>
+                <DecorationArt id={id} size={64} animate={!save.settings.reducedMotion} />
               ) : (
                 <StarIcon style={{ width: 28, height: 28, opacity: 0.3 }} />
               )}
@@ -116,7 +114,8 @@ export function Garden({ onParent }: { onParent: () => void }) {
         <div className="reward-grid" data-testid="inventory">
           {owned.map((id) => (
             <button key={id} type="button" className="reward-option" aria-pressed={selected?.kind === 'decoration' && selected.id === id} data-testid={`inv-${id}`} onClick={() => setSelected({ kind: 'decoration', id })}>
-              {decoName(id)}
+              <DecorationArt id={id} size={56} />
+              <span>{decoName(id)}</span>
             </button>
           ))}
           {unplacedFriends.map((id) => (
