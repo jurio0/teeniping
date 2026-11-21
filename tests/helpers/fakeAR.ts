@@ -22,7 +22,7 @@ export interface FakeAR extends ARRuntime {
   surface: V3 | null;
   camera: { pos: V3; viewInverse: number[]; projection: number[]; viewport: { width: number; height: number } } | null;
   /** 컨트롤러가 렌더러에 올린 것을 확인하는 기록 */
-  hunt: { friends: RenderFriend[]; found: number[]; effects: string[]; footprintsTo: (V3 | null)[]; cleared: number; moves: { slot: number; pos: V3 }[] };
+  hunt: { friends: RenderFriend[]; found: number[]; effects: string[]; footprintsTo: (V3 | null)[]; cleared: number; moves: { slot: number; pos: V3 }[]; frame: { reducedMotion?: boolean } | null };
 }
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -37,7 +37,7 @@ export function makeFakeAR(opts: { support?: ARSupport; startRejects?: boolean }
     started: 0,
     surface: null,
     camera: fakeCamera(),
-    hunt: { friends: [], found: [], effects: [], footprintsTo: [], cleared: 0, moves: [] },
+    hunt: { friends: [], found: [], effects: [], footprintsTo: [], cleared: 0, moves: [], frame: null },
     fire: (e) => [...ar.events].forEach((cb) => cb(e)),
     support: async () => opts.support ?? { supported: true, reason: 'ok' },
     preload: async () => {},
@@ -56,7 +56,7 @@ export function makeFakeAR(opts: { support?: ARSupport; startRejects?: boolean }
     surfaceHit: () => (ar.surface ? { pos: ar.surface } : null),
     cameraState: () => ar.camera,
     setHuntFriends: (f) => void (ar.hunt.friends = [...f]),
-    setHuntFrame: () => {},
+    setHuntFrame: (a) => void (ar.hunt.frame = { reducedMotion: a.reducedMotion }),
     markHuntFound: (slot) => void ar.hunt.found.push(slot),
     moveHuntFriend: (slot, pos) => void ar.hunt.moves.push({ slot, pos }),
     huntEffect: (kind, slot) => void ar.hunt.effects.push(`${kind}:${slot}`),

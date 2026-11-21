@@ -351,6 +351,7 @@ export class GameController {
     if (ok) {
       this.d.audio.setSettings(this.save.settings);
       this.scene?.setReducedMotion(this.save.settings.reducedMotion);
+      if (this.huntSession && 'reducedMotion' in patch) this.syncHuntFrame(); // 사냥 중에 바꿔도 월드 연출에 바로 반영된다
     }
     this.emit();
   }
@@ -944,7 +945,13 @@ export class GameController {
         return { slot: f.slot, pos, found: f.found, appearance: a, color: palette[i % palette.length]!, mode: this.revealedSlots.has(f.slot) ? ('revealed' as const) : ('shadow' as const) };
       }),
     );
-    this.d.ar?.setHuntFrame({ level: sess.level, helped: (slot) => this.huntSession?.helpLevel[slot] ?? 0 });
+    this.syncHuntFrame();
+  }
+
+  private syncHuntFrame(): void {
+    const sess = this.huntSession;
+    if (!sess) return;
+    this.d.ar?.setHuntFrame({ level: sess.level, helped: (slot) => this.huntSession?.helpLevel[slot] ?? 0, reducedMotion: this.save.settings.reducedMotion });
   }
 
   /**

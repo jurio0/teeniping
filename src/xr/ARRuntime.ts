@@ -2,6 +2,7 @@ import type { ARRuntime, ARRuntimeEvent, ARSupport } from '../app/ports';
 import type { ScenePort } from '../render/ScenePort';
 import { detectARSupport, type XRSystemProbe } from './capabilities';
 import { HuntRenderer, type RenderFriend } from '../render/HuntRenderer';
+import { phoneAnchorWorld } from './phoneAnchor';
 import type { HuntLevel } from '../core/hunt/types';
 import { projectNdc } from './projection';
 import { evaluateHit, evaluateSurface } from './placement';
@@ -49,7 +50,7 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
   let hunt: HuntRenderer | null = null;
   let surface: { pos: V3 } | null = null;
   let camState: { pos: V3; viewInverse: number[]; projection: number[]; viewport: { width: number; height: number } } | null = null;
-  let huntFrame: { level: HuntLevel; helped: (slot: number) => 0 | 1 | 2 } = { level: 1, helped: () => 0 };
+  let huntFrame: { level: HuntLevel; helped: (slot: number) => 0 | 1 | 2; reducedMotion?: boolean } = { level: 1, helped: () => 0 };
   const textureCache = new Map<string, import('three').Texture>();
 
   /** 친구의 투영 위치가 시야 안인지: 화면 중심 기준 NDC로 판단한다 (카메라 뒤는 제외) */
@@ -119,7 +120,7 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
     };
     scene.setCamera(cam);
     scene.update(dt, cameraPos);
-    hunt?.update({ cam: cameraPos, level: huntFrame.level, inView: inViewOf, helped: huntFrame.helped, nowMs: timeMs });
+    hunt?.update({ cam: cameraPos, level: huntFrame.level, inView: inViewOf, helped: huntFrame.helped, nowMs: timeMs, phone: phoneAnchorWorld(camState.viewInverse), reducedMotion: huntFrame.reducedMotion });
     renderer.render(scene.render(), cam);
   }
 
@@ -263,7 +264,7 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
     huntEffect(kind, slot): void {
       if (kind === 'burst') hunt?.burst(slot);
       else if (kind === 'reveal') hunt?.reveal(slot);
-      else if (kind === 'absorb') hunt?.absorb(slot, cameraPos);
+      else if (kind === 'absorb') hunt?.absorb(slot, camState ? phoneAnchorWorld(camState.viewInverse) : cameraPos);
       else hunt?.bounce(slot);
     },
     showFootprints(to): void {

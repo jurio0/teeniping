@@ -181,11 +181,12 @@ describe('정리', () => {
     expect(scene.children.filter((c) => c.name.startsWith('hunt-') && c.name !== 'hunt-footprints')).toHaveLength(0);
     expect(slow.worldProbes()).toEqual([]);
   });
-  test('목록을 다시 설정한 뒤 도착한 옛 이미지는 새 친구에 붙지 않는다', async () => {
+  test('목록을 다시 설정한 뒤 도착한 옛 이미지는 (다른 친구가 된) 새 친구에 붙지 않는다', async () => {
     const resolvers: ((t: THREE.Texture) => void)[] = [];
     const slow = new HuntRenderer(THREE, scene, () => new Promise<THREE.Texture>((r2) => resolvers.push(r2)));
-    slow.setFriends(friends(1)); // 요청 #0
-    slow.setFriends(friends(1)); // 같은 slot 0을 다시 설정 (요청 #1)
+    slow.setFriends(friends(1)); // 요청 #0 (f0)
+    const other = friends(1).map((f) => ({ ...f, appearance: appearance('other') }));
+    slow.setFriends(other); // 같은 slot 0이 다른 친구로 바뀜 (요청 #1)
     const current = scene.getObjectByName('hunt-friend-0')!;
     resolvers[0]!(new THREE.Texture()); // 옛 요청이 먼저 도착
     await new Promise((res) => setTimeout(res, 5));
@@ -193,6 +194,18 @@ describe('정리', () => {
     resolvers[1]!(new THREE.Texture()); // 새 요청이 도착하면 붙는다
     await new Promise((res) => setTimeout(res, 5));
     expect(current.getObjectByName('hunt-sprite-0')).toBeDefined();
+  });
+  test('같은 친구를 다시 설정하면 장면 객체를 이어 쓴다: 깜빡이지 않고 그림도 다시 받지 않는다', async () => {
+    let loads = 0;
+    const counting = new HuntRenderer(THREE, scene, async () => (loads++, new THREE.Texture()));
+    counting.setFriends(friends(1));
+    await new Promise((res) => setTimeout(res, 5));
+    const before = scene.getObjectByName('hunt-friend-0')!;
+    counting.setFriends(friends(1).map((f) => ({ ...f, pos: [2, 0, -3] as [number, number, number] })));
+    expect(scene.getObjectByName('hunt-friend-0')).toBe(before);
+    expect(before.getObjectByName('hunt-sprite-0')).toBeDefined();
+    expect(loads).toBe(1);
+    expect(counting.worldProbes()[0]!.pos).toEqual([2, 0, -3]);
   });
   test('dispose는 발자국 컨테이너까지 장면에서 완전히 지운다', () => {
     r.setFriends(friends());

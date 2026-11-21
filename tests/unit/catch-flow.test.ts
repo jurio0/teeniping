@@ -407,3 +407,26 @@ describe('저장과 복귀', () => {
     expect(Object.keys(c.getState().save.friends)).toEqual(['limeping']);
   });
 });
+
+describe('월드 연출에 넘기는 움직임 줄이기 설정', () => {
+  test('판을 시작하면 렌더러가 저장된 설정을 받고, 사냥 중에 바꾸면 바로 바뀐다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    expect(ar.hunt.frame).toEqual({ reducedMotion: false });
+    await c.saveSettings({ reducedMotion: true });
+    expect(ar.hunt.frame).toEqual({ reducedMotion: true });
+    await c.saveSettings({ reducedMotion: false });
+    expect(ar.hunt.frame).toEqual({ reducedMotion: false });
+  });
+  test('폰으로 빨려 드는 효과는 저장이 끝난 뒤에만 내고, 붙잡기가 끝나기 전에는 내지 않는다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    expect(ar.hunt.effects.filter((e) => e.startsWith('absorb'))).toEqual([]);
+    c.debugSolveStep(); // 가장 가까운 그림자를 드러낸다
+    expect(ar.hunt.effects).toContain('reveal:0');
+    expect(ar.hunt.effects.filter((e) => e.startsWith('absorb'))).toEqual([]);
+    c.debugSolveStep(); // 붙잡기를 끝낸다
+    await c.flush();
+    expect(ar.hunt.effects.filter((e) => e.startsWith('absorb'))).toEqual(['absorb:0']);
+  });
+});
