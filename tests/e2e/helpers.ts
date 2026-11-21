@@ -84,3 +84,42 @@ export const dropBellAtCenter = (page: Page): Promise<string> =>
     const c = (window as any).__tp.controller;
     return c.dropBell({ x: window.innerWidth / 2, y: window.innerHeight / 2 }, c.getState().epoch);
   });
+
+/** 월드 점의 화면 좌표(CSS px). 가짜 AR의 카메라와 투영으로 계산한다 */
+export const screenOfWorld = (page: Page, world: number[]): Promise<{ x: number; y: number }> =>
+  page.evaluate((w) => {
+    const c = (window as any).__tp.controller.d.ar.cameraState();
+    const v = c.viewInverse, p = c.projection;
+    const [x, y, z] = w as [number, number, number];
+    const vx = v[0] * x + v[4] * y + v[8] * z + v[12], vy = v[1] * x + v[5] * y + v[9] * z + v[13], vz = v[2] * x + v[6] * y + v[10] * z + v[14];
+    const cx = p[0] * vx + p[4] * vy + p[8] * vz + p[12], cy = p[1] * vx + p[5] * vy + p[9] * vz + p[13], cw = p[3] * vx + p[7] * vy + p[11] * vz + p[15];
+    return { x: ((cx / cw + 1) / 2) * window.innerWidth, y: ((1 - cy / cw) / 2) * window.innerHeight };
+  }, world);
+
+/** 폰의 종을 실제 포인터로 끌어 (x, y) 위에 놓는다. 종 복제는 손가락 위쪽 56px에 뜨므로 그만큼 아래를 누른 채로 놓는다 */
+export async function dragBellTo(page: Page, x: number, y: number): Promise<void> {
+  const bell = (await page.locator('[data-testid="phone-bell-hit"]').boundingBox())!;
+  await page.mouse.move(bell.x + bell.width / 2, bell.y + bell.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 56, { steps: 10 });
+  await page.mouse.up();
+}
+
+/** i번째로 숨긴 친구 앞에 서서 실제 포인터로 종을 그림자 위에 놓는다. 붙잡기 단계까지 기다린다 */
+export async function revealByDrag(page: Page, orderIndex: number): Promise<void> {
+  await setCamera(page, [orderIndex * 1.2, 0, -2]);
+  const at = await screenOfWorld(page, [orderIndex * 1.2, 0.09, -3]);
+  await dragBellTo(page, at.x, at.y);
+  await page.waitForSelector('[data-testid="catch-hud"]');
+}
+
+/** 붙잡는 친구를 실제 포인터로 count번 누른다 (매번 친구의 현재 위치를 화면에 투영해 누른다) */
+export async function touchFriend(page: Page, count: number): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    const pos = await page.evaluate(() => (window as any).__tp.state().hunt.catch?.view.pos as number[] | undefined);
+    if (!pos) return; // 이미 잡혔다
+    const at = await screenOfWorld(page, [pos[0]!, pos[1]! + 0.09, pos[2]!]);
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(320); // 연속 터치 사이의 뛰기 간격(300ms)을 지킨다
+  }
+}

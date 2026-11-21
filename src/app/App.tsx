@@ -10,6 +10,7 @@ import { StorageBanner } from '../ui/StorageBanner';
 import { ArRequired } from '../ui/ArRequired';
 import { HuntComplete } from '../ui/HuntComplete';
 import { HuntEncounter } from '../ui/HuntEncounter';
+import { CatchHud } from '../ui/CatchHud';
 import { HuntHiding } from '../ui/HuntHiding';
 import { HuntHud } from '../ui/HuntHud';
 
@@ -41,7 +42,8 @@ export function App() {
       screen = <HuntHud />;
       break;
     case 'HUNT_ENCOUNTER':
-      screen = <HuntEncounter />;
+      // 새 붙잡기는 CatchHud. 옛 부탁·그리기 화면(HuntEncounter)은 나중에 다시 쓸 수 있게 남겨 두었고 지금은 연결하지 않는다
+      screen = ui.hunt?.catch ? <CatchHud /> : <HuntEncounter />;
       break;
     case 'HUNT_DONE':
       screen = <HuntComplete />;
@@ -53,7 +55,7 @@ export function App() {
       const back = ui.app.returnState?.phase;
       screen = (
         <>
-          {back === 'HUNT_SEEKING' ? <HuntHud /> : back === 'HUNT_ENCOUNTER' ? <HuntEncounter /> : <HuntHiding />}
+          {back === 'HUNT_SEEKING' ? <HuntHud /> : back === 'HUNT_ENCOUNTER' ? (ui.hunt?.catch ? <CatchHud /> : <HuntEncounter />) : <HuntHiding />}
           <PauseOverlay />
         </>
       );

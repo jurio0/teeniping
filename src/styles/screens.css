@@ -317,3 +317,42 @@
 @media (prefers-reduced-motion: reduce) { .deco-sway, .deco-twinkle { animation: none; } }
 /* 선물 고르기: 후보가 많은 꽃잎 교환 화면은 한 줄에 둘씩 작게 */
 .reward-option span { text-align: center; }
+
+/* ───── 쥬얼스타폰 ───── */
+.jewelstar-phone { display: block; height: auto; overflow: visible; filter: drop-shadow(0 6px 0 rgba(109, 70, 95, 0.18)); touch-action: none; user-select: none; -webkit-user-select: none; }
+.jewelstar-phone .phone-bell { transform-box: fill-box; transform-origin: 50% 12%; }
+.jewelstar-phone .phone-bell.bell-shake { animation: bell-shake 0.5s ease-in-out both; }
+.jewelstar-phone .ring-pulse { transform-box: fill-box; transform-origin: 50% 50%; opacity: 0.85; }
+.jewelstar-phone .ring-pulse.animate { animation: ring-pulse 0.9s ease-out both; }
+.jewelstar-phone .phone-sparkles path { transform-box: fill-box; transform-origin: 50% 50%; }
+.jewelstar-phone .phone-sparkles.animate path { animation: phone-twinkle 0.9s ease-in-out infinite alternate; }
+@keyframes bell-shake {
+  0% { transform: rotate(0) scale(var(--bell-scale, 1)); }
+  20% { transform: rotate(calc(var(--shake, 10deg) * -1)) scale(var(--bell-scale, 1)); }
+  45% { transform: rotate(var(--shake, 10deg)) scale(var(--bell-scale, 1)); }
+  70% { transform: rotate(calc(var(--shake, 10deg) * -0.6)) scale(var(--bell-scale, 1)); }
+  100% { transform: rotate(0) scale(var(--bell-scale, 1)); }
+}
+@keyframes ring-pulse {
+  0% { opacity: 0.9; transform: scale(0.7); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes phone-twinkle {
+  from { opacity: 0.3; transform: scale(0.6) rotate(0deg); }
+  to { opacity: 1; transform: scale(1.2) rotate(25deg); }
+}
+[data-reduced-motion='true'] .jewelstar-phone .bell-shake,
+[data-reduced-motion='true'] .jewelstar-phone .ring-pulse.animate,
+[data-reduced-motion='true'] .jewelstar-phone .phone-sparkles.animate path { animation: none; }
+
+/* ───── 폰 도크 · 붙잡는 화면 · 끌고 다니는 종 ───── */
+.phone-dock { position: relative; z-index: 2; margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; pointer-events: none; }
+.phone-dock > * { pointer-events: auto; }
+.phone-dock .jewelstar-phone { flex: none; }
+.phone-dock .dock-help { min-width: 0; width: 84px; padding: 0 6px; font-size: 18px; align-self: flex-end; margin-bottom: 14px; }
+.phone-dock .dock-sound { align-self: flex-end; margin-bottom: 14px; }
+.bell-ghost { position: fixed; z-index: 30; width: 84px; height: 63px; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 5px 3px rgba(60, 30, 80, 0.35)); }
+.bell-ghost[data-over='true'] { filter: drop-shadow(0 0 10px #fff6b8) drop-shadow(0 0 22px #ffd45e); transform: translate(-50%, -50%) scale(1.15); }
+.bell-ghost[data-returning='true'] { transition: left 0.3s ease-in, top 0.3s ease-in, opacity 0.3s ease-in, width 0.3s ease-in; opacity: 0.2; width: 40px; }
+[data-reduced-motion='true'] .bell-ghost[data-returning='true'] { transition: none; }
+.catch-hud .new-friend-stamp { position: static; }

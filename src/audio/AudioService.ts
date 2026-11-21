@@ -1,9 +1,10 @@
 import { CUES } from './cues';
+import { bellCue } from '../core/catch/ring';
 
 /** 설계서 8.5의 상대 게인 */
 const GAIN = { sfx: 0.35, voice: 0.8 } as const;
 
-export type SfxName = 'pop' | 'chime' | 'water' | 'success' | 'catch';
+export type SfxName = 'pop' | 'chime' | 'water' | 'success' | 'catch' | 'absorb';
 
 export interface AudioSettings {
   sound: boolean;
@@ -17,8 +18,10 @@ export interface AudioService {
   playCue(id: string): Promise<void>;
   stopVoice(): void;
   sfx(name: SfxName): void;
-  /** 쥬얼스타폰의 종소리. strength 0..1이 클수록 크고 높다. 소리 설정이 꺼져 있거나 실패하면 아무 일도 없다(Task 5에서 합성 구현) */
+  /** 쥬얼스타폰의 종소리. strength 0..1이 클수록 크고 높다. 소리 설정이 꺼져 있거나 실패하면 아무 일도 없다 */
   bell?(strength: number): void;
+  /** 짧은 진동. navigator.vibrate가 있고 소리 설정이 켜져 있을 때만. 실패해도 아무 일도 없다 */
+  vibrate?(ms: number): void;
   setSettings(s: AudioSettings): void;
   onCaption(cb: (text: string | null) => void): () => void;
 }
@@ -34,7 +37,13 @@ const NOTES: Record<SfxName, { freqs: number[]; type: OscillatorType; step: numb
   water: { freqs: [400, 520, 640], type: 'sine', step: 0.07, dur: 0.15 },
   success: { freqs: [523, 659, 784, 1047], type: 'triangle', step: 0.1, dur: 0.3 },
   catch: { freqs: [523, 784, 1047, 1319], type: 'sine', step: 0.12, dur: 0.4 },
+  // 폰으로 빨려 드는 소리: 올라가는 짧은 반짝임
+  absorb: { freqs: [988, 1175, 1568, 1976], type: 'triangle', step: 0.07, dur: 0.22 },
 };
+
+/** 종소리 배음 비율 (금속 종처럼 정수배가 아닌 배음) */
+const BELL_OVERTONE = 2.76;
+const BELL_DECAY_S = 0.7;
 
 export function createAudioService(env: AudioEnv = {}): AudioService {
   const synth = env.speechSynthesis;
@@ -144,6 +153,41 @@ export function createAudioService(env: AudioEnv = {}): AudioService {
         });
       } catch {
         /* 효과음 실패는 게임에 영향을 주지 않는다 */
+      }
+    },
+
+    bell(strength: number) {
+      if (!settings.sound) return;
+      const cue = bellCue(strength);
+      if (cue.pitchHz <= 0) return; // 세기 0·이상한 값은 조용하다
+      try {
+        const c = context();
+        if (!c) return;
+        const t0 = c.currentTime;
+        const volume = 0.15 + 0.5 * Math.min(1, Math.max(0, strength));
+        [{ f: cue.pitchHz, v: volume }, { f: cue.pitchHz * BELL_OVERTONE, v: volume / 2 }].forEach(({ f, v }) => {
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, t0);
+          gain.gain.setValueAtTime(v, t0);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + BELL_DECAY_S);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t0);
+          osc.stop(t0 + BELL_DECAY_S);
+        });
+      } catch {
+        /* 종소리 실패는 게임에 영향을 주지 않는다 */
+      }
+    },
+
+    vibrate(ms: number) {
+      if (!settings.sound || !(ms > 0)) return;
+      try {
+        navigator.vibrate?.(ms);
+      } catch {
+        /* 진동 실패는 무시 */
       }
     },
 

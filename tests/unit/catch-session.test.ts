@@ -268,3 +268,13 @@ describe('CATCH 설정 값', () => {
     }
   });
 });
+
+describe('totalSeconds — 시간 링의 분모', () => {
+  test('시도 설정의 전체 시간을 그대로 돌려주고, 시간이 흘러도 변하지 않는다', () => {
+    const s = createCatchSession({ anchor: [0, 0, 0], grade: '일반', seed: 1, attempt: { touches: 4, seconds: 13 } });
+    expect(s.view().totalSeconds).toBe(13);
+    for (let i = 0; i < 40; i++) s.tick(50);
+    expect(s.view().totalSeconds).toBe(13);
+    expect(s.view().secondsLeft).toBeCloseTo(11, 5);
+  });
+});

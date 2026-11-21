@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dropBellAtCenter, findOne, fireAr, reveal, flush, freshStart, hide, phase, setCamera, solve, startHunt, state } from './helpers';
+import { dragBellTo, dropBellAtCenter, findOne, fireAr, reveal, revealByDrag, screenOfWorld, touchFriend, flush, freshStart, hide, phase, setCamera, solve, startHunt, state } from './helpers';
 
 test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실제 AR은 실기기 보고서 참고)', () => {
   test.beforeEach(async ({ page }) => {
@@ -37,20 +37,66 @@ test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실
     expect(Object.values<any>(s.save.friends).every((f) => f.friendshipPoints === 1)).toBe(true);
   });
 
-  test('종으로 그림자를 드러내고 붙잡기를 끝내면 저장되고 찾기로 돌아간다', async ({ page }) => {
-    // 실제 포인터로 종을 끌어놓고 움직이는 친구를 터치하는 시험은 CatchHud를 만드는 Task 5의 e2e가 맡는다. 실제 손가락은 실기기 보고서에서 확인한다.
+  test('실제 포인터로 종을 끌어 그림자에 놓으면 드러나고, 친구를 다섯 번 누르면 잡혀서 도감이 한 마리 늘어난다', async ({ page }) => {
+    // 실제 손가락(작고 움직이는 AR 친구를 정확히 누르기)은 실기기 보고서 0-1에서 확인한다. 여기서는 마우스 포인터로 같은 경로를 탄다.
     await startHunt(page);
     await hide(page, 5);
     await page.click('[data-testid="begin-seeking"]');
     await page.waitForSelector('[data-testid="hunt-hud"]');
-    await reveal(page, 0);
+    await revealByDrag(page, 0);
     expect((await state(page)).hunt.encounterStage).toBe('catch');
-    await solve(page);
+    expect(await page.locator('[data-testid="catch-dot"]').count()).toBe(5);
+    await touchFriend(page, 5);
     await flush(page);
     await page.waitForSelector('[data-testid="hunt-hud"]');
     const s = await state(page);
     expect(Object.keys(s.save.friends)).toHaveLength(1);
     expect(await phase(page)).toBe('HUNT_SEEKING');
+    expect(await page.locator('[data-testid^="phone-face-"][data-found="true"]').count()).toBe(1);
+  });
+
+  test('빈 곳에 놓은 종은 폰으로 돌아오고 아무것도 달라지지 않는다. 친구를 직접 눌러도 드러나지 않는다', async ({ page }) => {
+    await startHunt(page);
+    await hide(page, 5);
+    await page.click('[data-testid="begin-seeking"]');
+    await page.waitForSelector('[data-testid="hunt-hud"]');
+    await setCamera(page, [0, 0, -2]);
+    await dragBellTo(page, 40, 200); // 아무것도 없는 곳
+    await expect(page.locator('[data-testid="bell-ghost"]')).toHaveCount(0, { timeout: 2000 });
+    expect(await phase(page)).toBe('HUNT_SEEKING');
+    const at = await screenOfWorld(page, [0, 0.09, -3]);
+    await page.mouse.click(at.x, at.y); // 그림자를 직접 누름
+    expect(await phase(page)).toBe('HUNT_SEEKING');
+    await expect(page.locator('[data-testid="hunt-nudge"]')).toContainText('종');
+    expect(Object.keys((await state(page)).save.friends)).toHaveLength(0);
+  });
+
+  test('종을 짧게 탭하면 가장 가까운 그림자에 종이 날아가 드러난다 (끌기가 어려운 아이를 위한 길)', async ({ page }) => {
+    await startHunt(page);
+    await hide(page, 5);
+    await page.click('[data-testid="begin-seeking"]');
+    await page.waitForSelector('[data-testid="hunt-hud"]');
+    await setCamera(page, [0, 0, -2]);
+    // 손가락처럼 좌표를 눌러 확인한다 (locator.click은 이 요소에서 시간 초과가 났고 원인은 따로 조사하지 않았다. 좌표 클릭은 실제 포인터 경로를 탄다)
+    const hit = (await page.locator('[data-testid="phone-bell-hit"]').boundingBox())!;
+    await page.mouse.click(hit.x + hit.width / 2, hit.y + hit.height / 2);
+    await page.waitForSelector('[data-testid="catch-hud"]');
+    expect((await state(page)).hunt.encounterStage).toBe('catch');
+  });
+
+  test('시간 안에 못 잡으면 벌 없이 도망가고 다시 그림자가 된다', async ({ page }) => {
+    test.setTimeout(60_000);
+    await startHunt(page);
+    await hide(page, 5);
+    await page.click('[data-testid="begin-seeking"]');
+    await page.waitForSelector('[data-testid="hunt-hud"]');
+    await revealByDrag(page, 0);
+    await page.waitForSelector('[data-testid="hunt-hud"]', { timeout: 20_000 });
+    const s = await state(page);
+    expect(Object.keys(s.save.friends)).toHaveLength(0);
+    expect(s.save.activeRun.completedSlots).toEqual([]);
+    expect(await phase(page)).toBe('HUNT_SEEKING');
+    await revealByDrag(page, 0); // 다시 종을 놓을 수 있다
   });
 
   test('한 판을 마치면 도감에 5마리가 늘고, 다음 판은 못 만난 친구가 나온다', async ({ page }) => {

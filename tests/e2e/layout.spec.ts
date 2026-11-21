@@ -35,6 +35,28 @@ async function problems(page: Page): Promise<string[]> {
       const lines = new Set(textRects.filter((q) => q.width > 0 && q.height > 0 && q.height < 60).map((q) => Math.round(q.top / 6)));
       if (b.textContent!.trim().length > 0 && b.textContent!.trim().length <= 6 && lines.size > 1) out.push(`글자 꺾임: ${name(b)}`);
     }
+    // 쥬얼스타폰: 화면 안에 통째로 있고, 버튼이 폰을 가리지 않으며, 종을 누르는 영역은 64px 이상이다
+    const phone = document.querySelector('svg.jewelstar-phone');
+    if (phone) {
+      const pr = rect(phone);
+      if (pr.left < -0.5 || pr.right > W + 0.5 || pr.bottom > H + 0.5) out.push(`폰이 화면 밖: ${Math.round(pr.left)}..${Math.round(pr.right)} / 아래 ${Math.round(pr.bottom)}`);
+      if (pr.top < H * 0.4) out.push(`폰이 너무 커서 월드를 가림: 위 ${Math.round(pr.top)}`);
+      for (const b of buttons) {
+        const r = rect(b);
+        const ox = Math.min(pr.right, r.right) - Math.max(pr.left, r.left), oy = Math.min(pr.bottom, r.bottom) - Math.max(pr.top, r.top);
+        if (ox > 2 && oy > 2) out.push(`버튼이 폰을 가림: ${name(b)}`);
+      }
+      const hit = document.querySelector('[data-testid="phone-bell-hit"]');
+      if (hit) {
+        const hr = rect(hit);
+        if (hr.width < 63.5 || hr.height < 63.5) out.push(`종 누르는 영역이 작음: ${Math.round(hr.width)}px`);
+      }
+    }
+    const ghost = document.querySelector('[data-testid="bell-ghost"]');
+    if (ghost) {
+      const gr = rect(ghost);
+      if (gr.left < -0.5 || gr.right > W + 0.5 || gr.top < -0.5 || gr.bottom > H + 0.5) out.push('끌고 있는 종이 화면 밖');
+    }
     const cap = document.querySelector('.caption');
     if (cap) {
       const c = rect(cap);
@@ -103,9 +125,21 @@ test('숨바꼭질 모든 화면에서 버튼이 잘리거나 자막이 가리�
   await page.click('[data-testid="begin-seeking"]');
   await page.waitForSelector('[data-testid="hunt-hud"]');
   await check('seeking');
+  // 종을 끄는 도중의 화면: 종 복제가 화면 안에 있고 버튼과 겹치지 않는다
+  {
+    const bell = (await page.locator('[data-testid="phone-bell-hit"]').boundingBox())!;
+    await page.mouse.move(bell.x + bell.width / 2, bell.y + bell.height / 2);
+    await page.mouse.down();
+    const vp0 = page.viewportSize()!;
+    await page.mouse.move(vp0.width / 2, vp0.height * 0.45, { steps: 6 });
+    await page.waitForSelector('[data-testid="bell-ghost"]');
+    await check('bell-dragging');
+    await page.mouse.up();
+    await page.waitForTimeout(450);
+  }
   for (let i = 0; i < 5; i++) {
     await reveal(page, i);
-    await check(`encounter-${i}`); // 붙잡기 화면(CatchHud)의 자세한 배치 검사는 Task 5에서 더한다
+    await check(`catch-${i}`);
     await solve(page); // 붙잡기를 끝낸다
     await flush(page);
     await page.waitForSelector('[data-testid="hunt-hud"], [data-testid="hunt-complete"]');

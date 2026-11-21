@@ -9,6 +9,8 @@ export interface CatchView {
   touches: number;
   needed: number;
   secondsLeft: number;
+  /** 이번 시도의 전체 시간(초). 시간 링의 분모 */
+  totalSeconds: number;
   status: 'catching' | 'caught' | 'escaped';
   /** 도와줘로 느려져 있는가 */
   slowed: boolean;
@@ -62,6 +64,7 @@ export function createCatchSession(p: { anchor: V3; grade: SourceGrade; seed: nu
       touches,
       needed: p.attempt.touches,
       secondsLeft: Math.max(0, msLeft / 1000),
+      totalSeconds: p.attempt.seconds,
       status,
       slowed: slowMs > 0,
     }),

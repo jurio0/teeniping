@@ -818,6 +818,24 @@ export class GameController {
     return 'revealed';
   }
 
+  /**
+   * 끌고 있는 종이 지금 놓으면 그림자를 드러낼 곳에 있는가. dropBell과 같은 판정이지만 아무것도 바꾸지 않는다
+   * (끌기 중 그림자가 반짝이는 표시에 쓴다). 너무 멀어 안내만 나올 그림자 위는 반짝이지 않는다.
+   */
+  bellHover(pointer: { x: number; y: number }): boolean {
+    const sess = this.huntSession;
+    const cam = this.d.ar?.cameraState();
+    if (!sess || !cam || this.app.phase !== 'HUNT_SEEKING') return false;
+    const def = HUNT_LEVELS[sess.level];
+    for (const f of sess.friends) {
+      if (f.found) continue;
+      const d = Math.hypot(f.pos[0] - cam.pos[0], f.pos[1] - cam.pos[1], f.pos[2] - cam.pos[2]);
+      if (d > def.tapM) continue;
+      if (bellHitsShadow({ bell: pointer, rect: this.rectOf(f.slot, cam), slackPx: 12 })) return true;
+    }
+    return false;
+  }
+
   /** 종을 짧게 탭했다(끌기가 어려운 아이를 위한 대체 입력): 카메라에 가장 가까운 보이는 그림자에 종이 날아간다 */
   assistBell(): 'revealed' | 'too-far' | 'miss' {
     const sess = this.huntSession;
@@ -979,6 +997,7 @@ export class GameController {
     this.catchUiOwed = false;
     this.huntSession = finishEncounter(sess);
     this.d.ar?.huntEffect('absorb', slot);
+    this.d.audio.sfx('absorb');
     this.d.ar?.markHuntFound(slot);
     this.d.ar?.showFootprints(null);
     this.d.audio.sfx('catch');
@@ -1115,6 +1134,7 @@ export class GameController {
     if (this.bellClock.advance(dt, cue.hz)) {
       this.ringId += 1;
       this.d.audio.bell?.(strength);
+      this.d.audio.vibrate?.(cue.vibrateMs);
     }
   }
 

@@ -430,3 +430,83 @@ describe('월드 연출에 넘기는 움직임 줄이기 설정', () => {
     expect(ar.hunt.effects.filter((e) => e.startsWith('absorb'))).toEqual(['absorb:0']);
   });
 });
+
+describe('소리·진동 연결', () => {
+  function spyAudio() {
+    const base = createAudioService({});
+    const calls: string[] = [];
+    return { audio: { ...base, bell: (s: number) => void calls.push(`bell:${s.toFixed(2)}`), vibrate: (ms: number) => void calls.push(`vibrate:${ms}`), sfx: (n: string) => void calls.push(`sfx:${n}`) } as typeof base, calls };
+  }
+  test('종이 울릴 때마다 종소리와 진동이 함께 나가고, 조용한 때는 둘 다 없다', async () => {
+    const { audio, calls } = spyAudio();
+    const { c, ar } = await mk({ audio });
+    await seekingRound(c, ar);
+    stand(ar, [0, 0, 20]); // 모두 멀다
+    for (let i = 0; i < 100; i++) c.tick(50);
+    expect(calls.filter((x) => x.startsWith('bell') || x.startsWith('vibrate'))).toEqual([]);
+    stand(ar, [0, 0, -1]); // 첫 친구 바로 앞
+    for (let i = 0; i < 40; i++) c.tick(50);
+    const bells = calls.filter((x) => x.startsWith('bell'));
+    const vibes = calls.filter((x) => x.startsWith('vibrate'));
+    expect(bells.length).toBeGreaterThan(0);
+    expect(vibes).toHaveLength(bells.length);
+    expect(vibes.every((v) => Number(v.split(':')[1]) > 0)).toBe(true);
+  });
+  test('폰으로 빨려 드는 효과음은 저장이 끝난 뒤에 난다', async () => {
+    const { audio, calls } = spyAudio();
+    const { c, ar } = await mk({ audio });
+    await seekingRound(c, ar);
+    c.debugSolveStep();
+    c.debugSolveStep();
+    expect(calls).not.toContain('sfx:absorb');
+    await c.flush();
+    expect(calls).toContain('sfx:absorb');
+  });
+});
+
+describe('bellHover — 끌고 있는 종이 그림자 위인지 (부작용 없음)', () => {
+  test('보이는 그림자 위면 true, 빈 곳이면 false이고, 어느 쪽도 상태를 바꾸지 않는다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    const on = faceFriend(ar, 0);
+    const before = JSON.stringify(c.getState().hunt);
+    expect(c.bellHover(on)).toBe(true);
+    expect(c.bellHover({ x: 3, y: 390 })).toBe(false);
+    expect(JSON.stringify(c.getState().hunt)).toBe(before);
+    expect(c.getState().app.phase).toBe('HUNT_SEEKING');
+    expect(ar.hunt.effects).toEqual([]);
+  });
+  test('너무 멀리 있는 그림자나 이미 찾은 친구 위는 false다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    stand(ar, [0, 0, 20]);
+    expect(c.bellHover(screenOf(ar, [0, 0.09, -3]))).toBe(false);
+    const on = faceFriend(ar, 0);
+    expect(c.dropBell(on, epoch(c))).toBe('revealed');
+    c.debugSolveStep();
+    await c.flush();
+    expect(c.bellHover(on)).toBe(false);
+  });
+  test('붙잡는 중이거나 일시정지 중에는 false다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    const on = faceFriend(ar, 0);
+    c.pause('hidden');
+    expect(c.bellHover(on)).toBe(false);
+    c.resume();
+    expect(c.dropBell(on, epoch(c))).toBe('revealed');
+    expect(c.bellHover(on)).toBe(false);
+  });
+  test('dropBell과 같은 판정이다: bellHover가 true인 곳에 놓으면 모습이 드러난다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    for (const dx of [-30, 0, 25]) {
+      const p0 = faceFriend(ar, 0);
+      const p = { x: p0.x + dx, y: p0.y };
+      const hover = c.bellHover(p);
+      const result = c.dropBell(p, epoch(c));
+      expect(result === 'revealed', `dx=${dx}`).toBe(hover);
+      if (result === 'revealed') break;
+    }
+  });
+});
