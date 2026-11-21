@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { defaultPhoneSave } from '../../src/core/phoneStyle';
 import { acceptLevelOffer, initialSkillState, recordResult, resolveLevel } from '../../src/core/difficulty';
 import { planEncounter } from '../../src/core/encounterPlanner';
 import { hashSeed } from '../../src/core/rng';
@@ -140,7 +141,7 @@ function blankSave(overrides: Partial<SaveV1> = {}): SaveV1 {
     friends: {}, completedEpisodeIds: [], ownedDecorationIds: [], offeredDecorationIds: [], petals: 0,
     favoriteCharacterId: 'hachuping',
     garden: { backgroundWorldId: 'w1', decorationSlots: Array(6).fill(null), friendSlots: Array(3).fill(null) },
-    skills, recentEncounters: [], activeRun: null, pendingReward: null, appliedEventIds: [], ...overrides,
+    skills, recentEncounters: [], activeRun: null, phone: defaultPhoneSave(), pendingReward: null, appliedEventIds: [], ...overrides,
   };
 }
 const runOf = (seed = 77): RunSave => ({

@@ -36,7 +36,8 @@ async function problems(page: Page): Promise<string[]> {
       if (b.textContent!.trim().length > 0 && b.textContent!.trim().length <= 6 && lines.size > 1) out.push(`글자 꺾임: ${name(b)}`);
     }
     // 쥬얼스타폰: 화면 안에 통째로 있고, 버튼이 폰을 가리지 않으며, 종을 누르는 영역은 64px 이상이다
-    const phone = document.querySelector('svg.jewelstar-phone');
+    // 규칙은 놀이 화면 아래의 폰(.phone-dock)에만 적용한다. 폰 꾸미기 화면의 미리보기는 누르지 않는 그림이다
+    const phone = document.querySelector('.phone-dock svg.jewelstar-phone');
     if (phone) {
       const pr = rect(phone);
       if (pr.left < -0.5 || pr.right > W + 0.5 || pr.bottom > H + 0.5) out.push(`폰이 화면 밖: ${Math.round(pr.left)}..${Math.round(pr.right)} / 아래 ${Math.round(pr.bottom)}`);
@@ -254,6 +255,29 @@ test.skip('16종 모양 모두에서 그리기 화면이 잘리거나 겹치지 
     // 다음 모양은 setFirstFriend가 판을 처음 상태(모두 못 찾음, 친구 기록 비움)로 되돌려 시작한다
   }
   expect(seen).toEqual({});
+});
+
+test('폰 꾸미기 화면이 잘리거나 겹치지 않고 모든 색 칸이 64px 이상이다', async ({ page }) => {
+  await freshStart(page);
+  await page.evaluate(async () => {
+    await (window as any).__tp.seedFriends(['hachuping', 'limeping', 'museping']);
+    const d = (window as any).__tp.controller.d;
+    const cur = (await d.repo.load()).save;
+    await d.repo.commit({ ...cur, revision: cur.revision + 1, phone: { gem: 'mint', ribbon: 'pink', unlocked: ['gem:pink', 'ribbon:pink', 'gem:mint', 'ribbon:white'] } });
+  });
+  await page.goto('/?fakear=1');
+  await page.waitForSelector('[data-testid="home"]');
+  expect(await problems(page)).toEqual([]);
+  await page.click('[data-testid="open-phone-style"]');
+  await page.waitForSelector('[data-testid="phone-style"]');
+  await page.waitForTimeout(200);
+  expect(await problems(page)).toEqual([]);
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('.style-swatch')].filter((el) => { const r = el.getBoundingClientRect(); return r.width < 63.5 || r.height < 63.5; }).length);
+  expect(small).toBe(0);
+  // 보석 묶음과 리본 묶음이 모두 스크롤 없이 화면 안에 들어온다
+  const bottoms = await page.evaluate(() => ({ h: innerHeight, last: Math.max(...[...document.querySelectorAll('.style-swatch')].map((el) => el.getBoundingClientRect().bottom)) }));
+  expect(bottoms.last).toBeLessThanOrEqual(bottoms.h);
 });
 
 test('장식 12개를 모두 가져도 정원·보관함·선물 고르기 화면이 잘리거나 겹치지 않는다 (스크롤은 허용)', async ({ page }) => {

@@ -510,3 +510,97 @@ describe('bellHover — 끌고 있는 종이 그림자 위인지 (부작용 없�
     }
   });
 });
+
+describe('시즌 완성 축하 · 연속 별 · 폰 꾸미기 (컨트롤러)', () => {
+  const MOVIE1 = 'teureoping'; // 극장판 1편은 이 한 마리뿐
+  async function seekingWith(ids: readonly string[], over: Partial<ControllerDeps> = {}) {
+    const { c, ar } = await mk(over);
+    await c.startHuntRound(root());
+    await rigRun(c, ids);
+    ids.forEach((_, i) => { ar.surface = [i * 1.2, 0, -3]; c.hideHere(); });
+    c.beginSeeking();
+    return { c, ar };
+  }
+  test('시즌을 모두 만나는 캐치에서 seasonComplete가 한 번만 켜지고, 저장된 폰에 보상이 있다', async () => {
+    const { c, ar } = await seekingWith([MOVIE1, 'hachuping', 'limeping', 'museping', 'takaping']);
+    expect(c.getState().seasonComplete).toBeNull();
+    expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
+    c.debugSolveStep();
+    await c.flush();
+    expect(c.getState().seasonComplete).toBe('movie1');
+    expect(c.getState().save.phone.unlocked).toContain('ribbon:lavender');
+    // 다음 친구를 잡으면 축하는 사라진다 (한 번만)
+    expect(c.dropBell(faceFriend(ar, 1), epoch(c))).toBe('revealed');
+    expect(c.getState().seasonComplete).toBeNull();
+  });
+  test('보상이 이미 열려 있으면 축하하지 않는다', async () => {
+    const { c, ar } = await seekingWith([MOVIE1, 'hachuping', 'limeping', 'museping', 'takaping']);
+    await (c as unknown as { update(fn: (s: any) => any): Promise<boolean> }).update((s) => ({
+      ...s, revision: s.revision + 1, phone: { ...s.phone, unlocked: [...s.phone.unlocked, 'ribbon:lavender'] },
+    }));
+    expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
+    c.debugSolveStep();
+    await c.flush();
+    expect(c.getState().seasonComplete).toBeNull();
+  });
+  test('저장이 실패하면 축하하지 않는다 (저장되지 않은 보상을 보여 주지 않는다)', async () => {
+    class Flaky extends MemoryRepository {
+      fail = false;
+      async commit(next: Parameters<MemoryRepository['commit']>[0]) {
+        if (this.fail && Object.keys(next.friends).length > 0) throw new Error('quota');
+        return super.commit(next);
+      }
+    }
+    const repo = new Flaky(content);
+    const { c, ar } = await seekingWith([MOVIE1, 'hachuping', 'limeping', 'museping', 'takaping'], { repo });
+    expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
+    repo.fail = true;
+    c.debugSolveStep();
+    await c.flush();
+    expect(c.getState().app.pauseReason).toBe('save-failed');
+    expect(c.getState().seasonComplete).toBeNull();
+    expect(c.getState().save.phone.unlocked).not.toContain('ribbon:lavender');
+  });
+  test('연속 성공이 쌓이고 실패하면 0이 된다. 5가 되면 폰이 반짝인다', async () => {
+    const { c, ar } = await seekingWith(IDS);
+    for (let i = 0; i < 3; i++) {
+      expect(c.dropBell(faceFriend(ar, i), epoch(c))).toBe('revealed');
+      c.debugSolveStep();
+      await c.flush();
+      expect(c.getState().hunt!.streak).toBe(i + 1);
+    }
+    expect(c.dropBell(faceFriend(ar, 3), epoch(c))).toBe('revealed');
+    for (let i = 0; i < 400; i++) c.tick(50); // 시간 초과
+    expect(c.getState().hunt!.streak).toBe(0);
+    expect(c.getState().hunt!.phone.sparkle).toBe(false);
+  });
+  test('실패 없이 5연속이면 phone.sparkle이 켜진다', async () => {
+    const { c, ar } = await seekingWith(IDS);
+    for (let i = 0; i < 5; i++) {
+      expect(c.dropBell(faceFriend(ar, i), epoch(c))).toBe('revealed');
+      c.debugSolveStep();
+      await c.flush();
+      if (c.getState().app.phase !== 'HUNT_SEEKING') break; // 5번째를 잡으면 판이 끝난다
+      // 4연속까지는 반짝이지 않는다
+      expect(c.getState().hunt!.phone.sparkle, `${i + 1}연속`).toBe(false);
+    }
+    expect(c.getState().hunt!.streak).toBe(5);
+    expect(c.getState().hunt!.phone.sparkle).toBe(true);
+  });
+  test('폰 꾸미기: 열린 색은 고를 수 있고 저장된다. 잠긴 색은 거부되고 저장이 바뀌지 않는다', async () => {
+    const { c } = await mk();
+    await c.selectPhoneStyle({ gem: 'mint' }).then(
+      () => { throw new Error('잠긴 색인데 통과했다'); },
+      () => {},
+    );
+    expect(c.getState().save.phone.gem).toBe('pink');
+    await (c as unknown as { update(fn: (s: any) => any): Promise<boolean> }).update((s) => ({
+      ...s, revision: s.revision + 1, phone: { ...s.phone, unlocked: [...s.phone.unlocked, 'gem:mint'] },
+    }));
+    await c.selectPhoneStyle({ gem: 'mint' });
+    expect(c.getState().save.phone.gem).toBe('mint');
+    const rev = c.getState().save.revision;
+    await c.selectPhoneStyle({ gem: 'mint' }); // 이미 그 색: 저장하지 않는다
+    expect(c.getState().save.revision).toBe(rev);
+  });
+});

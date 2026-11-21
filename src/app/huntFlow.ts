@@ -53,6 +53,8 @@ export interface PhoneView {
   shadowSlots: number[];
   /** 가장 가까운 못 찾은 친구의 slot. 없으면 null */
   nearestSlot: number | null;
+  /** 실패 없이 5연속으로 잡았을 때 폰이 화려하게 반짝인다(칭찬이고 보상은 없다) */
+  sparkle: boolean;
 }
 
 export const MSG = {
@@ -65,7 +67,7 @@ export const MSG = {
 export const emptyUi = (level: HuntLevel): HuntUiView => ({
   level, slots: Array(HUNT_COUNT).fill(null), foundCount: 0, hiddenCount: 0, totalToHide: HUNT_COUNT, levelHint: HUNT_LEVELS[level].hint,
   message: null, feedback: null, helpedNearest: 0, surfaceReady: false, arrow: null, encounterStage: null, offerRehide: false, canStartSeeking: false,
-  phone: { strength: 0, hz: 0, ringId: 0, shadowSlots: [], nearestSlot: null }, catch: null, failStreak: 0, streak: 0,
+  phone: { strength: 0, hz: 0, ringId: 0, shadowSlots: [], nearestSlot: null, sparkle: false }, catch: null, failStreak: 0, streak: 0,
 });
 
 /**

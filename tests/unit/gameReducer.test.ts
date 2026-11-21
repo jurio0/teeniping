@@ -16,6 +16,28 @@ describe('시작', () => {
   });
 });
 
+describe('폰 꾸미기 화면', () => {
+  test('홈에서 열고 닫을 수 있다', () => {
+    const open = reduce(at('HOME'), { type: 'OPEN_PHONE_STYLE' });
+    expect(open.phase).toBe('PHONE_STYLE');
+    expect(reduce(open, { type: 'CLOSE_PHONE_STYLE' }).phase).toBe('HOME');
+  });
+  test('홈이 아닌 곳에서는 열리지 않는다 (놀이 중에 끼어들지 않는다)', () => {
+    for (const p of ['BOOT', 'GARDEN', 'COLLECTION', 'REWARD_CHOICE', 'HUNT_HIDING', 'HUNT_SEEKING', 'HUNT_ENCOUNTER', 'HUNT_DONE'] as const)
+      expect(reduce(at(p), { type: 'OPEN_PHONE_STYLE' }).phase).toBe(p);
+  });
+  test('폰 꾸미기가 아닌 곳에서 CLOSE_PHONE_STYLE은 무시된다', () => {
+    expect(reduce(at('HOME'), { type: 'CLOSE_PHONE_STYLE' }).phase).toBe('HOME');
+    expect(reduce(at('COLLECTION'), { type: 'CLOSE_PHONE_STYLE' }).phase).toBe('COLLECTION');
+  });
+  test('어디서든 QUIT은 홈으로 간다', () => {
+    expect(reduce(at('PHONE_STYLE'), { type: 'QUIT' }).phase).toBe('HOME');
+  });
+  test('폰 꾸미기 화면은 일시정지 대상이 아니다 (놀이 중이 아니다)', () => {
+    expect(reduce(at('PHONE_STYLE'), { type: 'PAUSE', reason: 'hidden' }).phase).toBe('PHONE_STYLE');
+  });
+});
+
 describe('도감', () => {
   test('홈에서 도감을 열고 닫을 수 있다', () => {
     const open = reduce(at('HOME'), { type: 'OPEN_COLLECTION' });

@@ -12,7 +12,7 @@ export function PhoneDock({ onHelp, phone }: { onHelp: () => void; phone: Jewels
       <button type="button" className="btn btn-soft hud-btn dock-help" data-testid="help" onClick={onHelp}>
         도와줘
       </button>
-      <JewelstarPhone reducedMotion={ui.save.settings.reducedMotion} widthPx={DOCK_PHONE_WIDTH_PX} {...phone} />
+      <JewelstarPhone reducedMotion={ui.save.settings.reducedMotion} widthPx={DOCK_PHONE_WIDTH_PX} style={ui.save.phone} sparkle={ui.hunt?.phone.sparkle ?? false} {...phone} />
       <button
         type="button"
         className="btn hud-btn hunt-sound dock-sound"

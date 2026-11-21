@@ -3,6 +3,8 @@ import { HUNT_COUNT } from './hunt/config';
 import type { HuntLevel } from './hunt/types';
 import { MAX_APPLIED_EVENTS } from './saveSchema';
 import { recordResult } from './difficulty';
+import { isSeasonComplete } from './collection';
+import { unlockSeasonReward } from './phoneStyle';
 import { STICKER_IDS, allDecorationsOwned, decorationCandidates, petalsPerDecoration, redemptionCandidates, unlockedWorldIds } from './rewards';
 import type { GameContent, MiniResult, SaveV1 } from './types';
 
@@ -101,7 +103,12 @@ export function applyCatch(
   const friends = {
     ...save.friends,
     [slot.characterId]: existing
-      ? { ...existing, friendshipPoints: Math.min(MAX_FRIENDSHIP, existing.friendshipPoints + 1) }
+      ? {
+          ...existing,
+          friendshipPoints: Math.min(MAX_FRIENDSHIP, existing.friendshipPoints + 1),
+          // 다시 만나면 아직 못 연 다른 모습이 하나 열린다 (활성 모습은 아이가 고르기 전까지 바꾸지 않는다)
+          unlockedAppearanceIds: unlockNextAppearance(existing.unlockedAppearanceIds, character.appearanceIds),
+        }
       : {
           firstCaughtAt: c.nowIso,
           friendshipPoints: 1,
@@ -126,15 +133,27 @@ export function applyCatch(
     ? { ...save.skills, [slot.miniGameId]: recordResult(save.skills[slot.miniGameId], c.result, cap) }
     : save.skills;
 
+  // 한 시즌의 모든 캐릭터를 만났으면 그 시즌 전용 꾸미기가 열린다. 이미 열렸으면 그대로(멱등).
+  // 보상이 빠진 옛 저장도 이 캐치에서 바로잡힌다: 이번 친구의 시즌이 완성이면 늘 확인한다.
+  const metNow = { ...save, friends };
+  const phone = isSeasonComplete(content, metNow, character.seasonId) ? unlockSeasonReward(save.phone, character.seasonId) : save.phone;
+
   return {
     ...bump(save, c.nowIso),
     friends,
+    phone,
     garden: { ...save.garden, friendSlots },
     skills,
     recentEncounters: [...save.recentEncounters, { characterId: slot.characterId, miniGameId: slot.miniGameId }].slice(-RECENT_LIMIT),
     activeRun: { ...run, completedSlots, activeSlotIndex: next },
     appliedEventIds: withEvent(save, eventId),
   };
+}
+
+/** 아직 열지 못한 모습 하나를 앞에서부터 연다. 다 열었거나 모습이 하나뿐이면 그대로 */
+function unlockNextAppearance(owned: readonly string[], all: readonly string[]): string[] {
+  const next = all.find((a) => !owned.includes(a));
+  return next === undefined ? [...owned] : [...owned, next];
 }
 
 export function applyFinish(save: SaveV1, runId: string, nowIso: string, content: GameContent): SaveV1 {

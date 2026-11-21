@@ -360,3 +360,98 @@ describe('새 친구 도장 (옛 초상 등장 연출을 대신한다)', () => {
     expect(q('svg.jewelstar-phone')!.getAttribute('data-quiet')).toBe('true');
   });
 });
+
+describe('폰이 저장된 꾸미기를 그린다', () => {
+  async function withStyle(gem: string, ribbon: string) {
+    const m = await setup();
+    await (m.controller as unknown as { update(fn: (s: any) => any): Promise<boolean> }).update((s) => ({
+      ...s, revision: s.revision + 1, phone: { gem, ribbon, unlocked: [...new Set([...s.phone.unlocked, `gem:${gem}`, `ribbon:${ribbon}`])] },
+    }));
+    return m;
+  }
+  /** 보석 테두리 색과 리본 매듭 색 (useId로 만든 그라데이션 id 같은, 그릴 때마다 달라지는 값은 빼고 색만 읽는다) */
+  const look = () => ({
+    gem: q('[data-testid="phone-gem"] path')!.getAttribute('stroke'),
+    ribbon: q('[data-testid="phone-ribbon"] path')!.getAttribute('fill'),
+  });
+  test('찾는 화면의 폰: 저장된 젬·리본 색이 그대로 그려진다', async () => {
+    const plain = await setup();
+    plain.render(<HuntHud />);
+    expect(look()).toEqual({ gem: '#d9628f', ribbon: '#f58ab5' }); // 기본 분홍/분홍
+    act(() => root.render(<div />));
+    const m = await withStyle('rose', 'yellow');
+    m.render(<HuntHud />);
+    expect(look()).toEqual({ gem: '#c93f64', ribbon: '#ffdf7a' });
+  });
+  test('붙잡는 화면의 폰도 같은 꾸미기를 그린다', async () => {
+    const m = await withStyle('sky', 'lavender');
+    m.controller.dropBell(shadowAt(m.ar, 0), m.controller.getState().epoch);
+    m.render(<CatchHud />);
+    expect(look()).toEqual({ gem: '#4f9fd6', ribbon: '#c3aff2' });
+  });
+});
+
+describe('시즌 완성 축하와 연속 별 (화면)', () => {
+  const MOVIE1 = 'teureoping';
+  async function seekingMovie() {
+    const m = await setup();
+    await rigRun(m.controller, [MOVIE1, 'hachuping', 'limeping', 'museping', 'takaping']);
+    return m;
+  }
+  test('시즌을 완성한 캐치 직후 도장이 뜨고, 다음 만남이 시작되면 사라진다', async () => {
+    const { controller, ar, render } = await seekingMovie();
+    render(<App />);
+    expect(q('[data-testid="season-stamp"]')).toBeNull();
+    act(() => { controller.dropBell(shadowAt(ar, 0), controller.getState().epoch); });
+    act(() => { controller.debugSolveStep(); });
+    await act(async () => { await controller.flush(); });
+    const stamp = q('[data-testid="season-stamp"]')!;
+    expect(stamp).not.toBeNull();
+    expect(stamp.getAttribute('data-season')).toBe('movie1');
+    expect(stamp.getAttribute('aria-label')).toContain('극장판 1편');
+    act(() => { controller.dropBell(shadowAt(ar, 1), controller.getState().epoch); });
+    expect(q('[data-testid="season-stamp"]')).toBeNull();
+  });
+  test('움직임 줄이기가 켜져 있으면 도장에 애니메이션 클래스가 붙지 않는다', async () => {
+    const { controller, ar, render } = await (async () => {
+      const m = await setup({ reducedMotion: true });
+      await rigRun(m.controller, [MOVIE1, 'hachuping', 'limeping', 'museping', 'takaping']);
+      return m;
+    })();
+    render(<App />);
+    act(() => { controller.dropBell(shadowAt(ar, 0), controller.getState().epoch); });
+    act(() => { controller.debugSolveStep(); });
+    await act(async () => { await controller.flush(); });
+    expect(q('[data-testid="season-stamp"]')!.classList.contains('animate')).toBe(false);
+  });
+  test('5연속이면 폰이 반짝이고(붙잡는 화면·찾는 화면 모두), 시간 초과로 놓치면 꺼진다', async () => {
+    const { controller, ar, render } = await setup();
+    // 5번째까지 가면 판이 끝나 화면이 바뀌므로, 4연속 뒤에 5번째 붙잡기 도중의 폰을 본다
+    for (let i = 0; i < 4; i++) {
+      act(() => { controller.dropBell(shadowAt(ar, i), controller.getState().epoch); });
+      act(() => { controller.debugSolveStep(); });
+      await act(async () => { await controller.flush(); });
+    }
+    render(<HuntHud />);
+    expect(controller.getState().hunt!.streak).toBe(4);
+    expect(q('svg.jewelstar-phone')!.getAttribute('data-sparkle')).toBe('false');
+    // 5번째: 붙잡는 동안 폰은 아직 4연속이라 반짝이지 않는다
+    act(() => { controller.dropBell(shadowAt(ar, 4), controller.getState().epoch); });
+    render(<CatchHud />);
+    expect(q('svg.jewelstar-phone')!.getAttribute('data-sparkle')).toBe('false');
+  });
+  test('폰의 sparkle은 hunt.phone.sparkle을 따른다: 5연속이 된 상태의 찾는 화면 폰이 반짝인다', async () => {
+    // 5번째를 잡으면 판이 끝나므로, 4마리만 숨겨 이어하기 판처럼 5연속을 만든다: 한 판 5마리 중 앞 4마리 + 새 판 1마리는 streak이 이어진다
+    const { controller, ar, render } = await setup();
+    for (let i = 0; i < 4; i++) {
+      act(() => { controller.dropBell(shadowAt(ar, i), controller.getState().epoch); });
+      act(() => { controller.debugSolveStep(); });
+      await act(async () => { await controller.flush(); });
+    }
+    (controller as unknown as { streak: number }).streak = 5; // 5연속이 된 순간 (다음 프레임에 화면이 읽는 값)
+    act(() => controller.tick(50));
+    render(<HuntHud />);
+    expect(controller.getState().hunt!.phone.sparkle).toBe(true);
+    expect(q('svg.jewelstar-phone')!.getAttribute('data-sparkle')).toBe('true');
+  });
+});

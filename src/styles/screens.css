@@ -356,3 +356,28 @@
 .bell-ghost[data-returning='true'] { transition: left 0.3s ease-in, top 0.3s ease-in, opacity 0.3s ease-in, width 0.3s ease-in; opacity: 0.2; width: 40px; }
 [data-reduced-motion='true'] .bell-ghost[data-returning='true'] { transition: none; }
 .catch-hud .new-friend-stamp { position: static; }
+
+/* ───── 폰 꾸미기 ───── */
+.phone-style-screen { align-items: center; gap: 6px; overflow-y: auto; }
+.phone-style-screen .title { margin: 0; font-size: 28px; }
+.style-preview { display: grid; place-items: center; padding: 2px 0 0; }
+.style-group { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.style-heading { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 20px; font-weight: 800; color: var(--ink); }
+.style-heading-icon { width: 26px; height: 26px; color: var(--pink); }
+.style-row { display: grid; grid-template-columns: repeat(3, var(--touch-min)); justify-content: center; gap: 8px; }
+.style-swatch { position: relative; width: var(--touch-min); height: var(--touch-min); min-width: var(--touch-min); min-height: var(--touch-min); flex: none; display: grid; place-items: center; border-radius: 20px; border: 3px solid transparent; background: var(--hud); box-shadow: var(--shadow-toy); padding: 0; font-family: var(--font); color: var(--ink); cursor: pointer; }
+.style-swatch .style-dot { width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12); }
+.style-swatch.chosen { border-color: var(--pink-deep); background: #fff0f6; }
+.style-swatch.locked { background: #ece6f5; cursor: default; }
+.style-swatch.locked .style-dot { opacity: 0.4; filter: grayscale(0.4); }
+.style-swatch .style-lock { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; }
+.style-swatch .style-season { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 11px; font-weight: 800; color: #5d4a7c; text-align: center; line-height: 1; }
+
+/* ───── 시즌 완성 도장 ───── */
+.season-stamp { position: fixed; z-index: 40; left: 50%; top: 30%; transform: translateX(-50%) rotate(-4deg); pointer-events: none; display: grid; justify-items: center; gap: 2px; padding: 14px 26px 12px; border-radius: 26px; background: #fff7d8; border: 4px solid #e8a82e; color: #8a4b12; box-shadow: 0 8px 0 rgba(140, 90, 30, 0.25); font-weight: 900; }
+.season-stamp .season-stamp-star { width: 34px; height: 34px; color: #f6c85a; margin-top: -26px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.15)); }
+.season-stamp .season-stamp-name { font-size: 30px; line-height: 1.1; }
+.season-stamp .season-stamp-sub { display: flex; align-items: center; gap: 4px; font-size: 22px; color: #c0436f; }
+.season-stamp .season-stamp-heart { width: 22px; height: 22px; color: #f58ab5; }
+.season-stamp.animate { animation: stamp-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes stamp-pop { from { opacity: 0; transform: translateX(-50%) rotate(-14deg) scale(1.8); } to { opacity: 1; transform: translateX(-50%) rotate(-4deg) scale(1); } }

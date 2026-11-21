@@ -99,6 +99,31 @@ test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실
     await revealByDrag(page, 0); // 다시 종을 놓을 수 있다
   });
 
+  test('폰 꾸미기: 홈에서 열고, 잠긴 색은 눌러도 그대로이고, 열린 색은 고르면 새로고침 뒤에도 남는다', async ({ page }) => {
+    await page.evaluate(async () => {
+      await (window as any).__tp.seedFriends(['hachuping', 'limeping', 'museping']);
+      const d = (window as any).__tp.controller.d;
+      const cur = (await d.repo.load()).save;
+      await d.repo.commit({ ...cur, revision: cur.revision + 1, phone: { gem: 'pink', ribbon: 'pink', unlocked: ['gem:pink', 'ribbon:pink', 'gem:mint'] } });
+    });
+    await page.goto('/?fakear=1');
+    await page.waitForSelector('[data-testid="home"]');
+    await page.click('[data-testid="open-phone-style"]');
+    await page.waitForSelector('[data-testid="phone-style"]');
+    // 잠긴 칸은 aria-disabled라서 Playwright가 '활성화될 때까지' 기다리다 시간 초과가 난다. 아이가 눌러 보는 상황을 흉내 내려고 강제로 누른다
+    await page.click('[data-testid="style-gem-sky"]', { force: true }); // 잠김
+    expect((await state(page)).save.phone.gem).toBe('pink');
+    await page.click('[data-testid="style-gem-mint"]'); // 열림
+    await page.waitForFunction(() => (window as any).__tp.state().save.phone.gem === 'mint');
+    await flush(page);
+    await page.goto('/?fakear=1');
+    await page.waitForSelector('[data-testid="home"]');
+    expect((await state(page)).save.phone.gem).toBe('mint');
+    await page.click('[data-testid="open-phone-style"]');
+    await page.click('[data-testid="close-phone-style"]');
+    await page.waitForSelector('[data-testid="home"]');
+  });
+
   test('한 판을 마치면 도감에 5마리가 늘고, 다음 판은 못 만난 친구가 나온다', async ({ page }) => {
     await startHunt(page);
     const firstIds: string[] = await page.evaluate(() => (window as any).__tp.state().save.activeRun.slots.map((s: any) => s.characterId));

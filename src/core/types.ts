@@ -1,6 +1,7 @@
 export type GameMode = 'ar' | 'flat';
 import type { ShapeId } from './minigames/shapes';
 import type { SeasonId } from '../content/roster';
+import type { PhoneSave } from './phoneStyle';
 
 export type MiniGameId = 'gift' | 'bubbles' | 'memory' | 'bloom' | 'echo';
 export type Level = 0 | 1 | 2 | 3;
@@ -145,6 +146,8 @@ export interface SaveV1 {
   skills: Record<MiniGameId, SkillState>;
   recentEncounters: { characterId: string; miniGameId: MiniGameId }[];
   activeRun: RunSave | null;
+  /** 쥬얼스타폰 꾸미기: 지금 고른 젬·리본과 열린 항목. 옛 저장에는 없어서 migrateSave가 기본값을 채운다 */
+  phone: PhoneSave;
   pendingReward: null | {
     id: string;
     kind: 'story-decoration' | 'petal-redemption' | 'sticker';

@@ -20,6 +20,9 @@ import { CATCH } from '../core/catch/config';
 import { bellHitsShadow, pickWorldFriend, worldFriendRect } from '../xr/worldPick';
 import type { ScreenRect } from '../render/ScenePort';
 import { createDefaultSave } from '../core/saveSchema';
+import { newlyUnlockedSeason } from '../core/collection';
+import { selectPhoneStyle, type GemId, type RibbonId } from '../core/phoneStyle';
+import type { SeasonId } from '../content/roster';
 import type { EncounterPlan, GameContent, MiniResult, SaveV1 } from '../core/types';
 import type { ScenePort, StageModel } from '../render/ScenePort';
 import { SaveFailedError, claimWriter, type SaveRepository } from '../storage/SaveRepository';
@@ -60,6 +63,8 @@ export interface UiState {
   notice: Notice;
   storageIssue: StorageIssue;
   newFriend: boolean;
+  /** 이번 캐치로 한 시즌을 모두 만났다(축하 연출용, 저장 안 함, 다음 캐치 때 사라진다). 아니면 null */
+  seasonComplete: SeasonId | null;
   /** 캐치가 확정된 직후 몇 초 동안 true. 화면이 색종이를 뿌리는 구간 (움직임 줄이기이면 항상 false) */
   celebrating: boolean;
   lastCaughtId: string | null;
@@ -88,6 +93,8 @@ export interface HuntFailure {
 const NO_AR: ARSupport = { supported: false, reason: 'no-webxr' };
 /** 캐치 확정 뒤 색종이를 뿌리는 시간(ms). 안전·집중을 해치지 않을 만큼 짧다 */
 const CELEBRATE_MS = 1600;
+/** 실패 없이 이만큼 연속으로 잡으면 폰이 화려하게 반짝인다 */
+const STREAK_STAR = 5;
 
 export class GameController {
   private app: AppState = initialAppState;
@@ -103,6 +110,7 @@ export class GameController {
   private saveFailed = false;
   private caption: string | null = null;
   private newFriend = false;
+  private seasonComplete: SeasonId | null = null;
   private celebrateLeftMs = 0;
   private lastCaughtId: string | null = null;
   private arSupport: ARSupport = NO_AR;
@@ -167,6 +175,7 @@ export class GameController {
       notice: this.notice,
       storageIssue: this.effectiveIssue(),
       newFriend: this.newFriend,
+      seasonComplete: this.seasonComplete,
       celebrating: this.celebrateLeftMs > 0,
       lastCaughtId: this.lastCaughtId,
       arSupport: this.arSupport,
@@ -345,6 +354,14 @@ export class GameController {
     this.emit();
   }
 
+  /** 폰의 젬·리본을 고른다. 열리지 않았거나 모르는 색이면 거부(reject)하고 저장은 그대로다 */
+  async selectPhoneStyle(pick: { gem?: GemId; ribbon?: RibbonId }): Promise<void> {
+    const next = selectPhoneStyle(this.save.phone, pick); // 잠긴 색이면 여기서 던진다
+    if (next === this.save.phone) return;
+    await this.update((cur) => ({ ...cur, phone: selectPhoneStyle(cur.phone, pick), revision: cur.revision + 1, updatedAt: this.iso() }));
+    this.emit();
+  }
+
   async saveSettings(patch: Partial<SaveV1['settings']>): Promise<void> {
     const at = this.iso();
     const ok = await this.update((cur) => ({ ...cur, settings: { ...cur.settings, ...patch }, revision: cur.revision + 1, updatedAt: at }));
@@ -489,8 +506,10 @@ export class GameController {
       this.catchPending = true;
       this.d.audio.sfx('catch');
       const at = this.iso();
+      const before = this.save;
       const ok = await this.update((cur) => applyCatch(cur, { runId, slotIndex, result, nowIso: at }, this.d.content));
       if (ok) {
+        this.seasonComplete = newlyUnlockedSeason(before, this.save); // 저장이 끝난 뒤에만 축하한다
         this.catchPending = false;
         this.captureSlot = null;
         if (this.app.phase === 'HUNT_ENCOUNTER') this.completeHuntCatch();
@@ -563,7 +582,7 @@ export class GameController {
       surfaceReady: !!this.d.ar?.surfaceHit(),
       arrow: arrowForSession(sess, cam),
       encounterStage: this.huntEncounterStage,
-      phone: { strength: this.phoneStrength, hz: this.phoneHz, ringId: this.ringId, shadowSlots: this.shadowSlots, nearestSlot: this.nearestSlotId },
+      phone: { strength: this.phoneStrength, hz: this.phoneHz, ringId: this.ringId, shadowSlots: this.shadowSlots, nearestSlot: this.nearestSlotId, sparkle: this.streak >= STREAK_STAR },
       catch: this.catchSession && this.huntSlot !== null ? { slot: this.huntSlot, view: this.catchSession.view() } : null,
       failStreak: this.failStreak,
       streak: this.streak,
@@ -876,6 +895,7 @@ export class GameController {
       seed: (run.seed ^ (slot * 7919) ^ (this.attemptCount++ * 104729)) >>> 0,
       attempt: nextAttempt(this.failStreak),
     });
+    this.seasonComplete = null;
     this.revealedSlots.add(slot);
     this.pendingCatchResult = { errors: 0, hintUsed: false, manualAssist: false, autoAssist: false };
     this.huntSlot = slot;
@@ -1306,6 +1326,14 @@ export class GameController {
   /** 도감 화면 (홈에서만). 놀이 중에는 열리지 않는다 */
   openCollection(): void {
     this.dispatch({ type: 'OPEN_COLLECTION' });
+    this.emit();
+  }
+  openPhoneStyle(): void {
+    this.dispatch({ type: 'OPEN_PHONE_STYLE' });
+    this.emit();
+  }
+  closePhoneStyle(): void {
+    this.dispatch({ type: 'CLOSE_PHONE_STYLE' });
     this.emit();
   }
   closeCollection(): void {

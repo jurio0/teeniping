@@ -1,4 +1,5 @@
 import { initialSkillState } from './difficulty';
+import { GEM_IDS, RIBBON_IDS, defaultPhoneSave, styleItemId } from './phoneStyle';
 import type { GameContent, MiniGameId, SaveV1 } from './types';
 
 export const MAX_IMPORT_BYTES = 1048576;
@@ -37,6 +38,7 @@ export function createDefaultSave(nowIso: string, content: GameContent): SaveV1 
     skills: Object.fromEntries(MINI_GAMES.map((g) => [g, initialSkillState()])) as SaveV1['skills'],
     recentEncounters: [],
     activeRun: null,
+    phone: defaultPhoneSave(),
     pendingReward: null,
     appliedEventIds: [],
   };
@@ -57,6 +59,7 @@ export function migrateSave(raw: unknown, content?: GameContent): unknown {
   if (r.huntLevel === undefined || r.huntRoundsCompleted === undefined) {
     r = { ...r, huntLevel: r.huntLevel ?? 1, huntRoundsCompleted: r.huntRoundsCompleted ?? 0 };
   }
+  if (r.phone === undefined) r = { ...r, phone: defaultPhoneSave() };
   return content ? dropUnknownFriends(r, content) : r;
 }
 
@@ -227,6 +230,30 @@ export function validateSave(raw: unknown, content: GameContent): SaveV1 {
     if (p.originatingRunId !== undefined) str(p.originatingRunId, 'pendingReward.originatingRunId');
   }
 
+  validatePhone(s.phone);
+
   for (const e of arr(s.appliedEventIds, 'appliedEventIds')) str(e, 'appliedEventIds[]');
   return s as unknown as SaveV1;
+}
+
+/** 폰 꾸미기: 알려진 젬·리본만, 기본(분홍/분홍)은 늘 열려 있고, 고른 것은 열려 있어야 한다. 중복·비정상적으로 긴 목록은 거부 */
+const PHONE_MAX_UNLOCKED = GEM_IDS.length + RIBBON_IDS.length;
+function validatePhone(raw: unknown): void {
+  const p = rec(raw, 'phone');
+  const allowed = new Set<string>([...GEM_IDS.map((g) => styleItemId('gem', g)), ...RIBBON_IDS.map((r) => styleItemId('ribbon', r))]);
+  const list = p.unlocked;
+  if (!Array.isArray(list) || list.length > PHONE_MAX_UNLOCKED) fail(`phone.unlocked: array (≤${PHONE_MAX_UNLOCKED}) expected`);
+  const unlocked = list as unknown[];
+  const seen = new Set<string>();
+  for (const item of unlocked) {
+    const key = str(item, 'phone.unlocked[]');
+    if (!allowed.has(key)) fail(`phone.unlocked: unknown item ${key}`);
+    if (seen.has(key)) fail(`phone.unlocked: duplicate ${key}`);
+    seen.add(key);
+  }
+  if (!seen.has(styleItemId('gem', 'pink')) || !seen.has(styleItemId('ribbon', 'pink'))) fail('phone.unlocked: default pieces must stay unlocked');
+  const gem = str(p.gem, 'phone.gem');
+  const ribbon = str(p.ribbon, 'phone.ribbon');
+  if (!seen.has(styleItemId('gem', gem))) fail(`phone.gem: ${gem} is not unlocked`);
+  if (!seen.has(styleItemId('ribbon', ribbon))) fail(`phone.ribbon: ${ribbon} is not unlocked`);
 }

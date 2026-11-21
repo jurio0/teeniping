@@ -11,6 +11,8 @@ import { ArRequired } from '../ui/ArRequired';
 import { HuntComplete } from '../ui/HuntComplete';
 import { HuntEncounter } from '../ui/HuntEncounter';
 import { CatchHud } from '../ui/CatchHud';
+import { PhoneStyleScreen } from '../ui/PhoneStyleScreen';
+import { SeasonStamp } from '../ui/SeasonStamp';
 import { HuntHiding } from '../ui/HuntHiding';
 import { HuntHud } from '../ui/HuntHud';
 
@@ -31,6 +33,9 @@ export function App() {
       break;
     case 'COLLECTION':
       screen = <Collection />;
+      break;
+    case 'PHONE_STYLE':
+      screen = <PhoneStyleScreen />;
       break;
     case 'REWARD_CHOICE':
       screen = <RewardChoice />;
@@ -70,6 +75,7 @@ export function App() {
       {screen}
       <StorageBanner onParent={() => setParentOpen(true)} />
       {parentOpen && <ParentPanel onClose={() => setParentOpen(false)} />}
+      {ui.seasonComplete && <SeasonStamp season={ui.seasonComplete} reducedMotion={ui.save.settings.reducedMotion} />}
       {ui.celebrating && (
         <div className="confetti-layer" data-testid="confetti" aria-hidden="true">
           {Array.from({ length: 12 }, (_, i) => (

@@ -182,6 +182,11 @@ export function Home({ onParent }: { onParent: () => void }) {
             </button>
           </div>
         )}
+        {!first && (
+          <button type="button" className="btn btn-soft" data-testid="open-phone-style" onClick={() => controller.openPhoneStyle()}>
+            폰 꾸미기
+          </button>
+        )}
       </div>
     </div>
   );

@@ -133,4 +133,6 @@ h1, h2, p { margin: 0; }
 
 /* 자막은 화면 가운데 빈 곳에 둔다(대부분 화면의 가운데는 비어 있다). 숨기기 화면은 AR 가운데에 고리가 있으므로 머리줄 아래로 올린다 */
 [data-phase='HUNT_HIDING'] .caption { top: calc(var(--safe-top) + 88px); }
+/* 폰 꾸미기: 가운데에는 색 칸들이 있으므로 자막은 아래 빈 곳에 둔다 */
+[data-phase='PHONE_STYLE'] .caption { top: auto; bottom: calc(var(--safe-bottom) + 14px); }
 [data-phase='GARDEN'] .caption { top: calc(var(--safe-top) + 58px); left: calc(var(--gutter) + 8px); transform: none; max-width: calc(100% - 100px); }
