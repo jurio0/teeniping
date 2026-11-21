@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { guardianConfirm } from '../app/store';
 import { ArRequired } from './ArRequired';
 import { CharacterSprite } from '../render/CharacterSprite';
@@ -6,40 +6,91 @@ import { useApp, useUi } from '../app/store';
 import { GearIcon } from './icons';
 
 const HOLD_MS = 2000;
+const HINT_MS = 2000;
 
-/** 보호자 메뉴 진입: 작은 톱니 버튼 2초 누르기. 실수 방지용이며 인증/보안 기능이 아니다. */
+/**
+ * 보호자 메뉴 진입: 톱니 버튼을 2초 동안 누른다. 실수 방지용이며 인증/보안 기능이 아니다.
+ * 짧게 눌렀을 때 아무 반응이 없으면 "고장 난 버튼"처럼 보이므로 두 가지를 보여 준다:
+ * 누르는 동안 차오르는 진행 링, 그리고 일찍 떼면 "꾹 눌러 주세요" 안내.
+ */
 export function GearButton({ onOpen }: { onOpen: () => void }) {
   const [holding, setHolding] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clear = (): void => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+  const [hint, setHint] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopHold = (): boolean => {
+    const was = holdTimer.current !== null;
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
     setHolding(false);
+    return was;
   };
+  const clearHint = (): void => {
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = null;
+    setHint(false);
+  };
+  const showHint = (): void => {
+    clearHint(); // 겹쳐 쌓이지 않게 하나만 둔다
+    setHint(true);
+    hintTimer.current = setTimeout(() => {
+      hintTimer.current = null;
+      setHint(false);
+    }, HINT_MS);
+  };
+  /** 2초가 차기 전에 끝난 누름(뗌·벗어남·취소)이면 안내를 보인다 */
+  const cancel = (): void => {
+    if (stopHold()) showHint();
+  };
+  useEffect(
+    () => () => {
+      if (holdTimer.current) clearTimeout(holdTimer.current);
+      if (hintTimer.current) clearTimeout(hintTimer.current);
+    },
+    [],
+  );
+
   return (
-    <button
-      type="button"
-      className="gear-btn"
-      aria-label="보호자 설정 (2초 동안 누르기)"
-      data-testid="gear"
-      data-holding={holding}
-      onPointerDown={() => {
-        setHolding(true);
-        timer.current = setTimeout(() => {
-          clear();
-          onOpen();
-        }, HOLD_MS);
-      }}
-      onPointerUp={clear}
-      onPointerLeave={clear}
-      onPointerCancel={clear}
-      onKeyDown={(e) => {
-        // 키보드 사용자는 Enter 한 번이면 열린다 (접근성)
-        if (e.key === 'Enter') onOpen();
-      }}
-    >
-      <GearIcon />
-    </button>
+    <>
+      <button
+        type="button"
+        className="gear-btn"
+        aria-label="보호자 설정 (2초 동안 누르기)"
+        data-testid="gear"
+        data-holding={holding}
+        onPointerDown={() => {
+          clearHint();
+          stopHold();
+          setHolding(true);
+          holdTimer.current = setTimeout(() => {
+            holdTimer.current = null;
+            setHolding(false);
+            onOpen();
+          }, HOLD_MS);
+        }}
+        onPointerUp={cancel}
+        onPointerLeave={cancel}
+        onPointerCancel={cancel}
+        onKeyDown={(e) => {
+          // 키보드 사용자는 Enter 한 번이면 열린다 (접근성)
+          if (e.key === 'Enter') onOpen();
+        }}
+      >
+        <GearIcon />
+        {holding && (
+          <svg className="gear-ring" viewBox="0 0 40 40" data-testid="gear-progress" aria-hidden="true">
+            <circle cx="20" cy="20" r="17" className="gear-ring-track" />
+            <circle cx="20" cy="20" r="17" className="gear-ring-fill" />
+          </svg>
+        )}
+      </button>
+      {hint && (
+        <p className="gear-hint" role="status" data-testid="gear-hint">
+          꾹 눌러 주세요 (2초)
+        </p>
+      )}
+    </>
   );
 }
 

@@ -15,8 +15,15 @@
 .garden-preview img { max-height: 120px; width: auto; }
 .garden-preview .photo-card img, .slot .photo-card img, .dex-cell .photo-card img, .hunt-slot .photo-card img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
 .gear-btn { position: absolute; top: calc(var(--safe-top) + 8px); right: calc(var(--safe-right) + 8px); min-height: var(--touch-min); min-width: var(--touch-min); border: 0; border-radius: 50%; background: var(--hud); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow-toy); }
-.gear-btn svg { width: 30px; height: 30px; }
+.gear-btn > svg:not(.gear-ring) { width: 30px; height: 30px; }
 .gear-btn[data-holding='true'] { background: var(--yellow); }
+.gear-btn { overflow: visible; }
+.gear-btn > .gear-ring { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; }
+.gear-ring-track { fill: none; stroke: rgba(73, 53, 79, 0.15); stroke-width: 3; }
+.gear-ring-fill { fill: none; stroke: var(--pink-deep, #c2528a); stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 106.8; stroke-dashoffset: 106.8; animation: gear-fill 2s linear forwards; }
+@keyframes gear-fill { to { stroke-dashoffset: 0; } }
+[data-reduced-motion='true'] .gear-ring-fill { animation: none; stroke-dashoffset: 0; opacity: 0.6; }
+.gear-hint { position: absolute; top: calc(var(--safe-top) + 8px + var(--touch-min) + 8px); right: calc(var(--safe-right) + 8px); max-width: calc(100% - 40px); padding: 8px 14px; border-radius: 14px; background: var(--hud); box-shadow: var(--shadow-toy); font-size: 16px; font-weight: 800; z-index: 12; pointer-events: none; }
 
 /* 모험 선택 */
 .adventure-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 24px 16px; background: var(--mint); }
