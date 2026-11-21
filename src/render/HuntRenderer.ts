@@ -34,6 +34,8 @@ export interface RenderFriend {
   found: boolean;
   appearance: AppearanceDef | null;
   color: number;
+  /** 'shadow': 검은 그림자만 보인다(종을 놓기 전). 'revealed': 모습이 드러났다. 생략하면 revealed(옛 동작) */
+  mode?: 'shadow' | 'revealed';
 }
 
 /**
@@ -153,6 +155,24 @@ export class HuntRenderer {
 
   worldProbes(): WorldFriendProbe[] {
     return [...this.entries.values()].map((e) => ({ slot: e.slot, pos: e.pos, found: e.found }));
+  }
+
+  /** 월드 위치만 바꾼다(붙잡는 동안 떠돈다). 바닥 높이는 유지된다. Task 4에서 그림자·드러남 표시와 함께 완성한다 */
+  moveFriend(slot: number, pos: V3): void {
+    const e = this.entries.get(slot);
+    if (!e || pos.some((n) => !Number.isFinite(n))) return;
+    e.pos = [pos[0], e.pos[1], pos[2]];
+    e.group.position.set(e.pos[0], e.pos[1], e.pos[2]);
+  }
+
+  /** 그림자가 모습으로 바뀌는 효과 자리(Task 4에서 완성) */
+  reveal(slot: number): void {
+    this.bounce(slot);
+  }
+
+  /** 폰으로 빨려 들어가는 효과 자리(Task 4에서 완성) */
+  absorb(slot: number, _to: V3): void {
+    this.burst(slot);
   }
 
   markFound(slot: number): void {

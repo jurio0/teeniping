@@ -58,15 +58,29 @@ export async function hide(page: Page, count = 5): Promise<void> {
 }
 
 /**
- * 못 찾은 slot 하나를 찾아 부탁과 캐치를 끝낸다.
- * 이어하기에서는 숨긴 순서와 slot 번호가 다르므로, 월드 좌표는 (x = 숨긴 순서 × 1.2)이다.
+ * 못 찾은 slot 하나를 찾는다: 그 친구 앞 2m에 서서 종으로 그림자를 드러내고(autoSolve = 가장 가까운 그림자),
+ * 붙잡기를 끝낸다. 이어하기에서는 숨긴 순서와 slot 번호가 다르므로, 월드 좌표는 (x = 숨긴 순서 × 1.2)이다.
+ * 종 끌기·붙잡기 터치를 실제 포인터로 하는 시험은 Task 5(CatchHud)의 e2e가 맡는다.
  */
 export async function findOne(page: Page, orderIndex: number): Promise<void> {
   await setCamera(page, [orderIndex * 1.2, 0, -1]);
-  const vp = page.viewportSize()!;
-  await page.mouse.click(vp.width / 2, vp.height / 2);
-  await page.waitForSelector('[data-testid="hunt-encounter"]');
-  for (let k = 0; k < 2; k++) await solve(page);
+  await solve(page); // 종: 가장 가까운 그림자를 드러낸다
+  await page.waitForFunction(() => (window as any).__tp.state().app.phase === 'HUNT_ENCOUNTER');
+  await solve(page); // 붙잡기: 남은 터치를 채운다
   await flush(page);
   await page.waitForSelector('[data-testid="hunt-hud"], [data-testid="hunt-complete"]');
 }
+
+/** i번째로 숨긴 친구 앞에 서서 종으로 그림자를 드러낸다 (autoSolve = 가장 가까운 그림자). 붙잡기 단계에서 멈춘다 */
+export async function reveal(page: Page, orderIndex: number): Promise<void> {
+  await setCamera(page, [orderIndex * 1.2, 0, -1]);
+  await solve(page);
+  await page.waitForFunction(() => (window as any).__tp.state().app.phase === 'HUNT_ENCOUNTER');
+}
+
+/** 화면 가운데에 종을 떨어뜨린다 (실제 끌어놓기는 Task 5의 CatchHud e2e가 맡는다). 결과: 'revealed' | 'too-far' | 'miss' */
+export const dropBellAtCenter = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const c = (window as any).__tp.controller;
+    return c.dropBell({ x: window.innerWidth / 2, y: window.innerHeight / 2 }, c.getState().epoch);
+  });

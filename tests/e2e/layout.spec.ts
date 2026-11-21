@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { findOne, flush, freshStart, hide, setCamera, solve, startHunt } from './helpers';
+import { findOne, reveal, flush, freshStart, hide, setCamera, solve, startHunt } from './helpers';
 
 /**
  * 폰 화면에서 버튼이 잘리거나, 글자가 꺾이거나, 안내 자막이 버튼을 가리지 않는지 본다.
@@ -103,16 +103,10 @@ test('숨바꼭질 모든 화면에서 버튼이 잘리거나 자막이 가리�
   await page.click('[data-testid="begin-seeking"]');
   await page.waitForSelector('[data-testid="hunt-hud"]');
   await check('seeking');
-  const vp = page.viewportSize()!;
   for (let i = 0; i < 5; i++) {
-    await setCamera(page, [i * 1.2, 0, -1]);
-    await page.mouse.click(vp.width / 2, vp.height / 2);
-    await page.waitForSelector('[data-testid="hunt-encounter"]');
-    await check(`encounter-${i}`);
-    await solve(page); // 부탁 → 하트 그리기 단계
-    await page.waitForSelector('[data-testid="heart-draw"]');
-    await check(`capture-${i}`);
-    await solve(page); // 그리기를 끝낸다
+    await reveal(page, i);
+    await check(`encounter-${i}`); // 붙잡기 화면(CatchHud)의 자세한 배치 검사는 Task 5에서 더한다
+    await solve(page); // 붙잡기를 끝낸다
     await flush(page);
     await page.waitForSelector('[data-testid="hunt-hud"], [data-testid="hunt-complete"]');
     if (i < 4) await check(`seeking-${i + 1}`);
@@ -178,7 +172,8 @@ test('완료 화면에 사진 카드(뮤즈핑·디바핑)가 들어와도 5마�
   expect(await page.locator('.friends-row > *').count()).toBe(5);
 });
 
-test('16종 모양 모두에서 그리기 화면이 잘리거나 겹치지 않고, 실제 마우스로 그려 완성된다', async ({ page }) => {
+// 모양 따라 그리기는 붙잡기 흐름에서 빠졌다(코드와 패널 단위 시험은 남아 있다). 흐름에 다시 넣을 때 이 시험을 되살린다.
+test.skip('16종 모양 모두에서 그리기 화면이 잘리거나 겹치지 않고, 실제 마우스로 그려 완성된다', async ({ page }) => {
   test.setTimeout(240_000);
   const SHAPES: Record<string, string> = {
     heart: 'hachuping', leaf: 'limeping', sun: 'lemonping', apple: 'cherryping', star: 'museping', moon: 'divaping', cloud: 'nangnangping',

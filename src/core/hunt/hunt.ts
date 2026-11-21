@@ -83,6 +83,15 @@ export function tapFriend(s: HuntSession, slot: number, camDist: number): { sess
 }
 
 /** 부탁 놀이와 하트 캐치가 끝났을 때. 모두 찾았으면 DONE */
+/**
+ * 붙잡기에서 시간이 다 되어 도망간 친구를 다시 찾는 상태로 돌려보낸다. 친구는 못 찾은 채로 남고(그림자로 돌아간다) 벌은 없다.
+ * ENCOUNTER가 아니면 같은 객체를 돌려준다.
+ */
+export function abandonEncounter(s: HuntSession): HuntSession {
+  if (s.phase !== 'ENCOUNTER') return s;
+  return { ...s, phase: 'SEEKING', activeSlot: null, nudge: null };
+}
+
 export function finishEncounter(s: HuntSession): HuntSession {
   if (s.phase !== 'ENCOUNTER' || s.activeSlot === null) return s;
   const friends = s.friends.map((f) => (f.slot === s.activeSlot ? { ...f, found: true } : f));

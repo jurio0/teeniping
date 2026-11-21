@@ -88,3 +88,48 @@ describe('pickWorldFriend', () => {
     expect(pick(fr, { x: 200, y: 241 })).toBe(3);
   });
 });
+
+import { bellHitsShadow, worldFriendRect } from '../../src/xr/worldPick';
+
+describe('worldFriendRect: 월드 친구의 화면 사각형 (눌림과 종 놓기가 같은 사각형을 쓴다)', () => {
+  const rect = (pos: [number, number, number], found = false) =>
+    worldFriendRect({ friend: { slot: 0, pos, found }, viewInverse: identity, projection: proj, viewport, baseSizePx, camPos });
+  test('정면 3m의 친구는 화면 중앙에 있는 사각형이다', () => {
+    const r = rect([0, 0, -3])!;
+    expect(r.x + r.w / 2).toBeCloseTo(200, 0);
+    expect(r.w).toBeGreaterThan(0);
+  });
+  test('카메라 뒤·시야 밖·이미 찾은·좌표가 이상한 친구는 null', () => {
+    expect(rect([0, 0, 3])).toBeNull();
+    expect(rect([50, 0, -3])).toBeNull();
+    expect(rect([0, 0, -3], true)).toBeNull();
+    expect(rect([NaN, 0, -3])).toBeNull();
+  });
+  test('pickWorldFriend와 같은 중심을 쓴다 (가슴 높이)', () => {
+    const r = rect([0, 0, -3])!;
+    // 가슴 높이(+0.09m)를 투영한 y는 발 위치(y=0 → 화면 중앙 200)보다 위(작은 값)에 있다
+    expect(r.y + r.h / 2).toBeLessThan(200);
+  });
+});
+
+describe('bellHitsShadow: 종을 그림자 위에 놓았는가', () => {
+  const r = { x: 150, y: 150, w: 100, h: 100 };
+  test('사각형 안이면 true', () => {
+    expect(bellHitsShadow({ bell: { x: 200, y: 200 }, rect: r, slackPx: 0 })).toBe(true);
+  });
+  test('slack만큼 바깥까지 넉넉하게 인정한다', () => {
+    expect(bellHitsShadow({ bell: { x: 255, y: 200 }, rect: r, slackPx: 0 })).toBe(false);
+    expect(bellHitsShadow({ bell: { x: 255, y: 200 }, rect: r, slackPx: 10 })).toBe(true);
+  });
+  test('사각형이 없으면(보이지 않는 친구) 절대 맞지 않는다', () => {
+    expect(bellHitsShadow({ bell: { x: 200, y: 200 }, rect: null, slackPx: 9999 })).toBe(false);
+  });
+  test('종 좌표가 NaN이면 맞지 않는다', () => {
+    expect(bellHitsShadow({ bell: { x: NaN, y: 200 }, rect: r, slackPx: 10 })).toBe(false);
+  });
+  test('작은 사각형도 최소 터치 크기(64px)로 넓혀 판정한다 — 멀어서 작게 보여도 놓을 수 있다', () => {
+    const tiny = { x: 195, y: 195, w: 10, h: 10 };
+    expect(bellHitsShadow({ bell: { x: 225, y: 200 }, rect: tiny, slackPx: 0 })).toBe(true);
+    expect(bellHitsShadow({ bell: { x: 245, y: 200 }, rect: tiny, slackPx: 0 })).toBe(false);
+  });
+});

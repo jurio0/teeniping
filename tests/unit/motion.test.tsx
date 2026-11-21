@@ -10,9 +10,9 @@ import { GameController } from '../../src/app/GameController';
 import { AppContext } from '../../src/app/store';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { createDefaultSave } from '../../src/core/saveSchema';
-import { fakeCamera, makeFakeAR } from '../helpers/fakeAR';
+import { makeFakeAR } from '../helpers/fakeAR';
+import { beginEncounterAt } from '../helpers/rigRun';
 import { HuntComplete } from '../../src/ui/HuntComplete';
-import { HuntEncounter } from '../../src/ui/HuntEncounter';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const content = getContent();
@@ -50,8 +50,7 @@ async function toEncounter(controller: GameController, ar: ReturnType<typeof mak
   await controller.startHuntRound(container);
   for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; controller.hideHere(); }
   controller.beginSeeking();
-  ar.camera = fakeCamera([0, 0, -1]);
-  controller.tapWorld({ x: 200, y: 200 }, controller.getState().epoch);
+  beginEncounterAt(controller, ar, 0);
 }
 
 describe('움직임 줄이기가 앱 전체에 전달된다', () => {
@@ -68,24 +67,15 @@ describe('움직임 줄이기가 앱 전체에 전달된다', () => {
 });
 
 describe('초상 등장 연출', () => {
-  test('움직임 줄이기가 꺼져 있으면 초상에 등장 애니메이션 클래스가 붙는다', async () => {
-    const { controller, ar, value } = await boot(false);
-    await toEncounter(controller, ar);
-    act(() => root.render(<AppContext.Provider value={value}><HuntEncounter /></AppContext.Provider>));
-    expect(q('[data-testid="hunt-portrait"]')!.classList.contains('pop-in')).toBe(true);
-  });
-  test('움직임 줄이기가 켜져 있으면 붙지 않는다', async () => {
-    const { controller, ar, value } = await boot(true);
-    await toEncounter(controller, ar);
-    act(() => root.render(<AppContext.Provider value={value}><HuntEncounter /></AppContext.Provider>));
-    expect(q('[data-testid="hunt-portrait"]')!.classList.contains('pop-in')).toBe(false);
-  });
+  // 옛 HuntEncounter(부탁·그리기 패널)의 초상은 새 붙잡기 화면(CatchHud, 계획 Task 5)으로 옮겨 다시 시험한다.
+  // 새 흐름에서는 부탁 계획이 없어 HuntEncounter가 그려지지 않는다.
+  test.todo('움직임 줄이기가 꺼져 있으면 초상(드러난 친구)에 등장 애니메이션 클래스가 붙는다 — Task 5에서 CatchHud로 옮김');
+  test.todo('움직임 줄이기가 켜져 있으면 붙지 않는다 — Task 5에서 CatchHud로 옮김');
 });
 
 describe('색종이 연출 (캐치 확정)', () => {
   const finishDrawing = async (controller: GameController) => {
-    controller.debugSolveStep(); // 부탁
-    controller.debugSolveStep(); // 그리기
+    controller.debugSolveStep(); // 붙잡기를 끝낸다
     await controller.flush();
   };
   test('색종이 스타일은 입력을 막지 않는다 (pointer-events: none이 레이어와 조각 모두에 있다)', () => {

@@ -17,6 +17,8 @@ export interface AudioService {
   playCue(id: string): Promise<void>;
   stopVoice(): void;
   sfx(name: SfxName): void;
+  /** 쥬얼스타폰의 종소리. strength 0..1이 클수록 크고 높다. 소리 설정이 꺼져 있거나 실패하면 아무 일도 없다(Task 5에서 합성 구현) */
+  bell?(strength: number): void;
   setSettings(s: AudioSettings): void;
   onCaption(cb: (text: string | null) => void): () => void;
 }

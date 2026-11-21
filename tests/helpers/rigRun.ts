@@ -22,3 +22,19 @@ export async function rigRun(
   });
   if (!ok) throw new Error('rigRun: 저장에 실패했다');
 }
+
+import type { FakeAR } from './fakeAR';
+import { fakeCamera } from './fakeAR';
+import { projectPoint } from '../../src/xr/projection';
+import type { V3 } from '../../src/core/hunt/types';
+
+/**
+ * i번째로 숨긴 친구 앞 1m에 서서 그 그림자 위에 종을 놓아 만남(붙잡기)을 시작한다.
+ * 숨기기 도우미가 x = i*1.2, z = -3 에 숨긴다고 가정한다. 반환값은 dropBell의 결과.
+ */
+export function beginEncounterAt(c: GameController, ar: FakeAR, i: number, at: V3 = [i * 1.2, 0, -3]): 'revealed' | 'too-far' | 'miss' {
+  ar.camera = fakeCamera([at[0], 0, at[2] + 2]);
+  const cam = ar.camera;
+  const p = projectPoint([at[0], at[1] + 0.09, at[2]], cam.viewInverse, cam.projection, cam.viewport);
+  return c.dropBell({ x: p.x, y: p.y }, c.getState().epoch);
+}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { findOne, flush, freshStart, hide, phase, startHunt, state } from './helpers';
+import { findOne, reveal, flush, freshStart, hide, phase, startHunt, state } from './helpers';
 
 /** 숨바꼭질 중에도 지켜져야 하는 장애 복구 규칙 (설계서 15.2). 가짜 AR 위에서 흐름만 확인한다. */
 async function seeking(page: import('@playwright/test').Page): Promise<void> {
@@ -109,60 +109,39 @@ test.describe('장애 시나리오', () => {
     expect(Object.keys((await state(page)).save.friends)).toHaveLength(1); // 직전 정상본(친구 1명)으로 복구
   });
 
-  test('탭이 숨겨진 동안에는 하트 그리기가 진행되지 않고 즉시 일시정지한다 (Review Focus 3)', async ({ page }) => {
+  test('탭이 숨겨진 동안에는 붙잡기 시간이 흐르지 않고 즉시 일시정지한다 (Review Focus 3)', async ({ page }) => {
     await freshStart(page);
     await seeking(page);
-    await page.evaluate(() => (window as any).__tp.fakeAr.setCamera([0, 0, -1]));
-    const vp = page.viewportSize()!;
-    await page.mouse.click(vp.width / 2, vp.height / 2);
-    await page.waitForSelector('[data-testid="hunt-encounter"]');
-    await page.evaluate(() => (window as any).__tp.autoSolve()); // 부탁 → 캐치 단계
-    const area = page.locator('[data-testid="heart-draw"]');
-    await area.waitFor();
-    const box = (await area.boundingBox())!;
-    // 하트 위쪽 가운데(0.5, 0.26)에서 시작해 오른쪽 윗봉우리를 따라 조금 그린다
-    const at = (x: number, y: number) => ({ x: box.x + x * box.width, y: box.y + y * box.height });
-    const s0 = at(0.5, 0.264);
-    await page.mouse.move(s0.x, s0.y);
-    await page.mouse.down();
-    for (const [x, y] of [[0.52, 0.23], [0.56, 0.2], [0.6, 0.18]] as const) { const p = at(x, y); await page.mouse.move(p.x, p.y, { steps: 3 }); }
-    await page.waitForTimeout(200);
-    const before = await page.evaluate(() => (window as any).__tp.state().capture.progress);
-
+    await reveal(page, 0);
+    await page.waitForTimeout(300);
+    const left = () => page.evaluate(() => (window as any).__tp.state().hunt.catch.view.secondsLeft as number);
+    const before = await left();
     await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { value: true, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await page.waitForTimeout(1500); // 이 시간 동안 누적되면 캐치가 끝나 버린다
+    await page.waitForTimeout(1500); // 이 시간 동안 흐르면 남은 시간이 줄어든다
     expect(await phase(page)).toBe('PAUSED');
     await page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { value: false, configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await page.mouse.up();
     expect(await phase(page)).toBe('PAUSED'); // 돌아와도 자동 재개하지 않는다
-    const progress = await page.evaluate(() => (window as any).__tp.state().capture?.progress ?? 0);
-    expect(progress).toBeLessThan(before + 0.05); // 숨겨진 동안 자동으로 늘지 않는다
+    expect(await left()).toBeGreaterThanOrEqual(before - 0.05); // 숨겨진 동안 시간이 줄지 않는다
     expect(Object.keys((await state(page)).save.friends)).toHaveLength(0);
   });
 
-  test('걸어 다니며 찾는 동안에는 입력이 없어도 정지하지 않지만, 부탁 중 30초 무입력이면 정지한다', async ({ page }) => {
-    test.setTimeout(120_000);
+  test('걸어 다니며 찾는 동안에는 입력이 없어도 정지하지 않고, 붙잡기는 10초 안에 못 잡아도 정지 없이 도망갈 뿐이다', async ({ page }) => {
+    test.setTimeout(60_000);
     await freshStart(page);
     await seeking(page);
     await page.waitForTimeout(3000);
     expect(await phase(page)).toBe('HUNT_SEEKING'); // 찾는 중(걷는 중)에는 정지하지 않는다
-    await page.evaluate(() => (window as any).__tp.fakeAr.setCamera([0, 0, -1]));
-    const vp = page.viewportSize()!;
-    await page.mouse.click(vp.width / 2, vp.height / 2);
-    await page.waitForSelector('[data-testid="hunt-encounter"]');
-    // 정지 시각은 시범(1.5초) + 30초 ≈ 31.5~32초로 안정적이다(로직 단위 테스트와 실측으로 확인).
-    // 시계를 직접 비교하지 않고, 29초 시점까지 정지하지 않는다는 것과 그 뒤 정지한다는 것만 확인한다.
-    await page.waitForTimeout(25_000);
+    await reveal(page, 0);
     await expect(page.locator('[data-testid="pause-overlay"]')).toHaveCount(0);
-    await expect(page.locator('[data-testid="pause-overlay"]')).toBeVisible({ timeout: 25_000 });
-    await expect(page.locator('[data-testid="pause-overlay"]')).toHaveAttribute('data-reason', 'inactive');
-    await expect(page.locator('[data-testid="resume"]')).toHaveText('다시 놀자');
+    await page.waitForFunction(() => (window as any).__tp.state().app.phase === 'HUNT_SEEKING', undefined, { timeout: 20_000 });
+    await expect(page.locator('[data-testid="pause-overlay"]')).toHaveCount(0); // 도망갔을 뿐 멈추지 않았다
     expect(Object.keys((await state(page)).save.friends)).toHaveLength(0);
+    expect((await state(page)).save.activeRun.completedSlots).toEqual([]);
   });
 });

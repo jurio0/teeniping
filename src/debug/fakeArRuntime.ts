@@ -56,6 +56,7 @@ export function createFakeAr(opts: { supported?: boolean; startRejects?: boolean
     setHuntFriends: (f) => void (friends = [...f]),
     setHuntFrame: () => {},
     markHuntFound: (slot) => void found.push(slot),
+    moveHuntFriend: () => {},
     huntEffect: (kind, slot) => void effects.push(`${kind}:${slot}`),
     showFootprints: () => {},
     clearHunt: () => {

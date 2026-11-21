@@ -3,19 +3,16 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { getContent } from '../../src/content';
 import { createAudioService } from '../../src/audio/AudioService';
-import { GameController } from '../../src/app/GameController';
+import type { GameController } from '../../src/app/GameController';
 import { AppContext } from '../../src/app/store';
-import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { HuntEncounter } from '../../src/ui/HuntEncounter';
 import { shapePoints, type ShapeId } from '../../src/core/minigames/shapes';
+import { createHeartDraw } from '../../src/core/minigames/heartDraw';
 import { createDefaultSave } from '../../src/core/saveSchema';
-import { fakeCamera, makeFakeAR } from '../helpers/fakeAR';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const content = getContent();
 let pts = shapePoints('heart', 96);
-/** 지금 캐치 중인 모양의 점열로 바꾼다 (친구마다 모양이 다르다) */
-const useShapeOf = (c: GameController): ShapeId => { const shape = c.getState().capture!.shape; pts = shapePoints(shape, 96); return shape; };
 
 let container: HTMLDivElement;
 let root: Root;
@@ -29,27 +26,50 @@ afterEach(() => {
   container.remove();
 });
 
-/** 찾기 → 부탁 → 하트 그리기 단계까지 간 컨트롤러와 렌더 함수 */
-async function atDraw() {
-  const ar = makeFakeAR();
-  let t = 0, id = 0;
-  const controller = new GameController({
-    repo: new MemoryRepository(content), content, audio: createAudioService({}), ar,
-    now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 1, claimWriter: async () => true,
-  });
-  await controller.boot();
-  await controller.startHuntRound(container);
-  for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; controller.hideHere(); }
-  controller.beginSeeking();
-  ar.camera = fakeCamera([0, 0, -1]);
-  controller.tapWorld({ x: 200, y: 200 }, controller.getState().epoch);
-  controller.debugSolveStep(); // 부탁 → 그리기
-  useShapeOf(controller); // 이 친구가 좋아하는 모양의 점열로 시험한다
-  const value = { controller, content, audio: createAudioService({}), getOverlayRoot: () => container };
+/**
+ * 모양 따라 그리기 패널은 새 붙잡기 흐름에서 빠졌지만 코드는 남겨 두었다(나중에 다시 쓸 수 있다).
+ * 그래서 컨트롤러 흐름을 거치지 않고, 패널이 읽고 부르는 것만 가진 가짜 컨트롤러로 패널 자체를 시험한다.
+ */
+class DrawHarness {
+  readonly session;
+  private listeners = new Set<() => void>();
+  private cached: unknown = null;
+  constructor(readonly characterId: string, private readonly opts: { newFriend?: boolean; reducedMotion?: boolean } = {}) {
+    const ch = content.characters.find((c) => c.id === characterId)!;
+    this.session = createHeartDraw({ shape: ch.traceShape });
+    pts = shapePoints(ch.traceShape, 96);
+  }
+  subscribe(cb: () => void): () => void { this.listeners.add(cb); return () => void this.listeners.delete(cb); }
+  private emit(): void { this.cached = null; this.listeners.forEach((l) => l()); }
+  getState(): unknown {
+    if (this.cached) return this.cached;
+    const save = createDefaultSave('T', content);
+    save.settings.reducedMotion = this.opts.reducedMotion ?? false;
+    this.cached = {
+      save, plan: { miniGameId: 'gift', demo: false }, mini: null, capture: this.session.view(), epoch: 1,
+      newFriend: this.opts.newFriend ?? true, lastCaughtId: this.characterId,
+      hunt: { encounterStage: 'capture' },
+    };
+    return this.cached;
+  }
+  draw(x: number, y: number, phase: 'start' | 'move' | 'end'): void { this.session.act({ type: 'draw', x, y, phase }); this.emit(); }
+  help(): void { this.session.act({ type: 'help' }); this.emit(); }
+  tick(dt: number): void { this.session.tick(dt); this.emit(); }
+  quit(): Promise<void> { return Promise.resolve(); }
+  get progress(): number { return this.session.view().progress; }
+  get covered(): boolean[] { return this.session.view().covered; }
+  get done(): boolean { return this.session.view().done; }
+}
+
+/** 지정한 친구(=모양)의 그리기 패널을 렌더한다 */
+function atDrawOf(characterId = 'hachuping', opts: { newFriend?: boolean; reducedMotion?: boolean } = {}) {
+  const controller = new DrawHarness(characterId, opts);
+  const value = { controller: controller as unknown as GameController, content, audio: createAudioService({}), getOverlayRoot: () => container };
   const render = () => act(() => root.render(<AppContext.Provider value={value}><HuntEncounter /></AppContext.Provider>));
   render();
   return { controller, render };
 }
+const atDraw = () => atDrawOf('hachuping');
 const q = (sel: string) => container.querySelector<HTMLElement>(sel);
 
 /** happy-dom은 레이아웃이 없으므로 그리기 영역의 크기를 직접 정한다 */
@@ -103,19 +123,17 @@ describe('HeartDrawPanel', () => {
     sizeArea(area);
     act(() => ptr(area, 'pointerdown', { x: -5, y: 9 }));
     act(() => ptr(area, 'pointerup', { x: -5, y: 9 }));
-    expect(controller.getState().capture!.progress).toBe(0);
+    expect(controller.progress).toBe(0);
   });
 
-  test('하트 전체를 따라 그리면 캐치가 끝나고 화면이 찾기로 돌아간다', async () => {
+  test('하트 전체를 따라 그리면 그리기가 끝난다', async () => {
     const { controller } = await atDraw();
     const area = q('[data-testid="heart-draw"]')!;
     sizeArea(area);
     act(() => ptr(area, 'pointerdown', pts[0]!));
     for (let i = 1; i < 96; i++) act(() => ptr(area, 'pointermove', pts[i]!));
     act(() => ptr(area, 'pointerup', pts[95]!));
-    await act(async () => { await controller.flush(); });
-    expect(controller.getState().app.phase).toBe('HUNT_SEEKING');
-    expect(Object.keys(controller.getState().save.friends)).toHaveLength(1);
+    expect(controller.done).toBe(true); // 붙잡기와 저장은 컨트롤러의 몫이다. 이 패널은 끝났다는 신호까지만 낸다
   });
 
   test('도와줘를 누르면 안내 단계가 클래스에 반영되고, 두 번 누르면 자동 그리기가 표시된다', async () => {
@@ -126,7 +144,7 @@ describe('HeartDrawPanel', () => {
     act(() => q('[data-testid="help"]')!.click());
     render();
     expect(q('[data-testid="heart-draw"]')!.classList.contains('help-2')).toBe(true);
-    expect(controller.getState().capture!.autoRunning).toBe(true);
+    expect(controller.session.view().autoRunning).toBe(true);
   });
 
   test('입력이 없으면 15초 뒤 시범 클래스가 붙는다', async () => {
@@ -142,10 +160,10 @@ describe('HeartDrawPanel', () => {
     sizeArea(area);
     act(() => ptr(area, 'pointerdown', pts[0]!));
     for (let i = 1; i < 20; i++) act(() => ptr(area, 'pointermove', pts[i]!));
-    const mid = controller.getState().capture!.progress;
+    const mid = controller.progress;
     act(() => ptr(area, 'pointercancel', pts[19]!));
-    expect(controller.getState().capture!.drawing).toBe(false);
-    expect(controller.getState().capture!.progress).toBeGreaterThanOrEqual(mid);
+    expect(controller.session.view().drawing).toBe(false);
+    expect(controller.progress).toBeGreaterThanOrEqual(mid);
   });
 
   test('그리기 영역은 한 변 64px 이상이다 (스타일로 최소 크기를 보장)', async () => {
@@ -164,42 +182,12 @@ describe('새 친구 연출', () => {
   });
 
   test('이미 친구인 친구를 다시 만나면 도장이 없다', async () => {
-    const ar = makeFakeAR();
-    let t = 0, id = 0;
-    const repo = new MemoryRepository(content);
-    // 모든 친구를 이미 만난 저장으로 시작한다
-    const full = createDefaultSave('T', content);
-    for (const c of content.characters) full.friends[c.id] = { firstCaughtAt: 'T', friendshipPoints: 1, unlockedAppearanceIds: [c.primaryAppearanceId], activeAppearanceId: c.primaryAppearanceId };
-    await repo.commit({ ...full, revision: 1 });
-    const controller = new GameController({ repo, content, audio: createAudioService({}), ar, now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 1, claimWriter: async () => true });
-    await controller.boot();
-    await controller.startHuntRound(container);
-    for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; controller.hideHere(); }
-    controller.beginSeeking();
-    ar.camera = fakeCamera([0, 0, -1]);
-    controller.tapWorld({ x: 200, y: 200 }, controller.getState().epoch);
-    expect(controller.getState().newFriend).toBe(false);
-    const value = { controller, content, audio: createAudioService({}), getOverlayRoot: () => container };
-    act(() => root.render(<AppContext.Provider value={value}><HuntEncounter /></AppContext.Provider>));
+    atDrawOf('hachuping', { newFriend: false });
     expect(q('[data-testid="new-friend-stamp"]')).toBeNull();
   });
 
   test('모션 줄이기 설정이면 도장에 애니메이션 클래스가 붙지 않는다', async () => {
-    const ar = makeFakeAR();
-    let t = 0, id = 0;
-    const repo = new MemoryRepository(content);
-    const s0 = createDefaultSave('T', content);
-    s0.settings.reducedMotion = true;
-    await repo.commit({ ...s0, revision: 1 });
-    const controller = new GameController({ repo, content, audio: createAudioService({}), ar, now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 1, claimWriter: async () => true });
-    await controller.boot();
-    await controller.startHuntRound(container);
-    for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; controller.hideHere(); }
-    controller.beginSeeking();
-    ar.camera = fakeCamera([0, 0, -1]);
-    controller.tapWorld({ x: 200, y: 200 }, controller.getState().epoch);
-    const value = { controller, content, audio: createAudioService({}), getOverlayRoot: () => container };
-    act(() => root.render(<AppContext.Provider value={value}><HuntEncounter /></AppContext.Provider>));
+    atDrawOf('hachuping', { reducedMotion: true });
     expect(q('[data-testid="new-friend-stamp"]')!.classList.contains('animate')).toBe(false);
   });
 
@@ -222,7 +210,7 @@ describe('눈에 보이는 선과 판정 좌표가 같다 (리뷰 Minor)', () =>
     act(() => ptr(area, 'pointerdown', visible));
     act(() => ptr(area, 'pointerup', visible));
     expect(svg).not.toBeNull();
-    const cov = controller.getState().capture!.covered;
+    const cov = controller.covered;
     expect(cov[10]).toBe(true);
     // 보이는 선 위의 점을 눌렀으니 눌린 점과 바로 이웃 몇 개만 덮인다. 좌표가 어긋나 있으면 엉뚱한 쪽 점이 덮인다
     const idx = cov.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
@@ -237,8 +225,7 @@ describe('눈에 보이는 선과 판정 좌표가 같다 (리뷰 Minor)', () =>
     act(() => ptr(area, 'pointerdown', vis(pts[0]!)));
     for (let i = 1; i < 96; i++) act(() => ptr(area, 'pointermove', vis(pts[i]!)));
     act(() => ptr(area, 'pointerup', vis(pts[95]!)));
-    await act(async () => { await controller.flush(); });
-    expect(controller.getState().save.friends && Object.keys(controller.getState().save.friends).length).toBe(1);
+    expect(controller.done).toBe(true);
   });
 });
 
@@ -254,61 +241,37 @@ describe('판정 좌표는 보이는 선의 상자 기준이다', () => {
     for (const i of [0, 12, 31, 50, 77, 95]) {
       act(() => ptr(area, 'pointerdown', vis(pts[i]!)));
       act(() => ptr(area, 'pointerup', vis(pts[i]!)));
-      expect(controller.getState().capture!.covered[i], `점 ${i}`).toBe(true);
+      expect(controller.covered[i], `점 ${i}`).toBe(true);
     }
-    const idx = controller.getState().capture!.covered.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+    const idx = controller.covered.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
     expect(idx.length).toBeLessThanOrEqual(6 * 3); // 눌린 6곳과 그 이웃뿐
   });
 });
 
-/** 지정한 친구(=모양)의 캐치 단계까지 가서 렌더한다 */
-async function atDrawOf(characterId: string) {
-  const ar = makeFakeAR();
-  let t = 0, id = 0;
-  const controller = new GameController({
-    repo: new MemoryRepository(content), content, audio: createAudioService({}), ar,
-    now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 1, claimWriter: async () => true,
-  });
-  await controller.boot();
-  await controller.startHuntRound(container);
-  // 판의 첫 친구를 지정한 친구로 바꾼다(저장된 판의 슬롯을 직접 고친다)
-  await (controller as unknown as { update(fn: (c: unknown) => unknown): Promise<boolean> }).update((cur: any) => ({
-    ...cur, revision: cur.revision + 1,
-    activeRun: { ...cur.activeRun, slots: cur.activeRun.slots.map((sl: any, i: number) => (i === 0 ? { ...sl, characterId } : sl)) },
-  }));
-  for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; controller.hideHere(); }
-  controller.beginSeeking();
-  ar.camera = fakeCamera([0, 0, -1]);
-  controller.tapWorld({ x: 200, y: 200 }, controller.getState().epoch);
-  controller.debugSolveStep();
-  const value = { controller, content, audio: createAudioService({}), getOverlayRoot: () => container };
-  act(() => root.render(<AppContext.Provider value={value}><HuntEncounter /></AppContext.Provider>));
-  return controller;
-}
 const outlineOf = () => q('[data-testid="heart-outline"]')!.getAttribute('d')!;
 
 describe('친구마다 다른 모양을 그린다', () => {
   test('모양이 다른 친구는 윤곽선(path)도 다르다', async () => {
-    await atDrawOf('hachuping'); // 하트
+    atDrawOf('hachuping'); // 하트
     const heart = outlineOf();
     expect(q('[data-testid="heart-draw"]')!.getAttribute('data-shape')).toBe('heart');
     act(() => root.unmount()); root = createRoot(container);
-    await atDrawOf('museping'); // 별
+    atDrawOf('museping'); // 별
     expect(q('[data-testid="heart-draw"]')!.getAttribute('data-shape')).toBe('star');
     expect(outlineOf()).not.toBe(heart);
   });
 
   test('같은 모양을 쓰는 두 친구(하츄핑·시고르핑 = 하트)는 윤곽이 똑같다', async () => {
-    await atDrawOf('hachuping');
+    atDrawOf('hachuping');
     const a = outlineOf();
     act(() => root.unmount()); root = createRoot(container);
-    await atDrawOf('sigoreuping');
+    atDrawOf('sigoreuping');
     expect(outlineOf()).toBe(a);
   });
 
   test('안내 문구에 모양 이름이 들어가고 조사가 맞다', async () => {
     for (const [cid, text] of [['museping', '별을'], ['hachuping', '하트를'], ['nangnangping', '구름을'], ['ppabamping', '컵케이크를'], ['cherryping', '사과를'], ['divaping', '초승달을']] as const) {
-      await atDrawOf(cid);
+      atDrawOf(cid);
       expect(q('[data-testid="heart-draw"]')!.getAttribute('aria-label'), cid).toContain(text);
       expect(q('[data-testid="shape-hint"]')!.textContent, cid).toContain(text);
       act(() => root.unmount()); root = createRoot(container);
@@ -316,9 +279,9 @@ describe('친구마다 다른 모양을 그린다', () => {
   });
 
   test('시범 손가락의 경로가 지금 모양의 윤곽선과 같은 점열에서 만들어진다 (옛 하트 고정 경로가 아니다)', async () => {
-    const c = await atDrawOf('museping');
+    const { controller: c, render } = atDrawOf('museping');
     for (let i = 0; i < 310; i++) c.tick(50);
-    act(() => root.render(<AppContext.Provider value={{ controller: c, content, audio: createAudioService({}), getOverlayRoot: () => container }}><HuntEncounter /></AppContext.Provider>));
+    render();
     const finger = q('.heart-demo-finger') as unknown as SVGElement;
     expect(finger).not.toBeNull();
     const path = (finger.getAttribute('style') ?? '').match(/path\('([^']+)'\)/)?.[1] ?? '';

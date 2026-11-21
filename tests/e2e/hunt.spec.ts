@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { findOne, fireAr, flush, freshStart, hide, phase, setCamera, solve, startHunt, state } from './helpers';
+import { dropBellAtCenter, findOne, fireAr, reveal, flush, freshStart, hide, phase, setCamera, solve, startHunt, state } from './helpers';
 
 test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실제 AR은 실기기 보고서 참고)', () => {
   test.beforeEach(async ({ page }) => {
@@ -37,31 +37,15 @@ test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실
     expect(Object.values<any>(s.save.friends).every((f) => f.friendshipPoints === 1)).toBe(true);
   });
 
-  test('실제 포인터로 마법 하트를 한 바퀴 그리면 캐치가 끝나고 찾기로 돌아간다', async ({ page }) => {
-    // 마우스로 대신한다. hasTouch 에뮬레이션에서도 Pointer Events는 같은 경로를 탄다. 실제 손가락은 실기기 보고서 0-1에서 확인한다.
+  test('종으로 그림자를 드러내고 붙잡기를 끝내면 저장되고 찾기로 돌아간다', async ({ page }) => {
+    // 실제 포인터로 종을 끌어놓고 움직이는 친구를 터치하는 시험은 CatchHud를 만드는 Task 5의 e2e가 맡는다. 실제 손가락은 실기기 보고서에서 확인한다.
     await startHunt(page);
     await hide(page, 5);
     await page.click('[data-testid="begin-seeking"]');
     await page.waitForSelector('[data-testid="hunt-hud"]');
-    await setCamera(page, [0, 0, -1]);
-    const vp = page.viewportSize()!;
-    await page.mouse.click(vp.width / 2, vp.height / 2);
-    await page.waitForSelector('[data-testid="hunt-encounter"]');
-    await solve(page); // 부탁만 풀어 준다(그리기 단계에서 멈춘다). 한 번 더 부르면 그리기도 풀어 버린다
-    const area = page.locator('[data-testid="heart-draw"]');
-    await area.waitFor();
-    const box = (await area.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(64);
-    expect(box.height).toBeGreaterThanOrEqual(64);
-    // 점선 하트의 SVG는 영역 안쪽 6%~94%에 놓인다
-    const shape: string = await area.getAttribute('data-shape') as string;
-    const pts: { x: number; y: number }[] = await page.evaluate((s) => (window as any).__tp.heartPoints(s), shape);
-    const at = (p: { x: number; y: number }) => ({ x: box.x + (0.06 + p.x * 0.88) * box.width, y: box.y + (0.06 + p.y * 0.88) * box.height });
-    const first = at(pts[0]!);
-    await page.mouse.move(first.x, first.y);
-    await page.mouse.down();
-    for (const p of pts.slice(1)) { const q = at(p); await page.mouse.move(q.x, q.y, { steps: 2 }); }
-    await page.mouse.up();
+    await reveal(page, 0);
+    expect((await state(page)).hunt.encounterStage).toBe('catch');
+    await solve(page);
     await flush(page);
     await page.waitForSelector('[data-testid="hunt-hud"]');
     const s = await state(page);
@@ -101,18 +85,17 @@ test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실
     await hide(page, 5);
     await page.click('[data-testid="begin-seeking"]');
     await page.waitForSelector('[data-testid="hunt-hud"]');
-    await setCamera(page, [0, 0, 2.5]); // 친구 0까지 5.5m: 보이지만 탭 가능 거리(3m) 밖
-    const vp = page.viewportSize()!;
-    await page.mouse.click(vp.width / 2, vp.height / 2);
+    await setCamera(page, [0, 0, 2.5]); // 친구 0까지 5.5m: 보이지만 종이 닿는 거리 밖
+    expect(await dropBellAtCenter(page)).toBe('too-far');
     await expect(page.locator('[data-testid="hunt-nudge"]')).toHaveText('더 가까이 가 볼까?');
     expect(await phase(page)).toBe('HUNT_SEEKING');
     const s = await state(page);
     expect(s.save.friends).toEqual({});
     expect(s.save.activeRun.completedSlots).toEqual([]);
-    // 다가가면 찾아진다
+    // 다가가면 드러난다
     await setCamera(page, [0, 0, -1]);
-    await page.mouse.click(vp.width / 2, vp.height / 2);
-    await page.waitForSelector('[data-testid="hunt-encounter"]');
+    expect(await dropBellAtCenter(page)).toBe('revealed');
+    await page.waitForFunction(() => (window as any).__tp.state().app.phase === 'HUNT_ENCOUNTER');
   });
 
   test('이어하기: 2마리 찾고 새로고침하면 남은 3마리만 다시 숨기고, 이미 찾은 친구의 친밀도는 오르지 않는다 (Review Focus 3)', async ({ page }) => {

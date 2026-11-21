@@ -10,11 +10,14 @@ import { createHeartDraw, createMiniGame, type MiniAction, type MiniSession } fr
 import type { HeartDrawView } from '../core/minigames/heartDraw';
 import { applyCatch, applyFinish, beginPetalRedemption, cancelPendingReward, choosePendingReward, recoverOnBoot, setHuntLevel, startHunt } from '../core/progression';
 import { HUNT_COUNT } from '../core/hunt/config';
-import { createHunt, finishEncounter, help as huntHelp, hide as huntHide, startSeeking, tapFriend, tick as huntTick, undoHide, type HuntSession } from '../core/hunt/hunt';
+import { abandonEncounter, createHunt, finishEncounter, help as huntHelp, hide as huntHide, startSeeking, tapFriend, tick as huntTick, undoHide, type HuntSession } from '../core/hunt/hunt';
 import { pickFriendsForRound } from '../core/hunt/hiding';
 import type { HuntLevel } from '../core/hunt/types';
 import { MSG, arrowForSession, emptyUi, nearestUnfound, sessionForRun, slotsForRun, type HuntUiView } from './huntFlow';
-import { pickWorldFriend } from '../xr/worldPick';
+import { bellCue, createBellClock, createCatchSession, nextAttempt, ringStrength, type CatchSession } from '../core/catch';
+import { HUNT_LEVELS } from '../core/hunt/config';
+import { CATCH } from '../core/catch/config';
+import { bellHitsShadow, pickWorldFriend, worldFriendRect } from '../xr/worldPick';
 import type { ScreenRect } from '../render/ScenePort';
 import { createDefaultSave } from '../core/saveSchema';
 import type { EncounterPlan, GameContent, MiniResult, SaveV1 } from '../core/types';
@@ -122,8 +125,19 @@ export class GameController {
   private huntStartFailed = false;
   private huntFailure: HuntFailure | null = null;
   private huntStarting = false;
-  private huntEncounterStage: 'request' | 'capture' | null = null;
+  private huntEncounterStage: 'request' | 'capture' | 'reveal' | 'catch' | null = null;
   private huntSlot: number | null = null;
+  // 새 캐치(쥬얼스타폰): 종 박자 시계, 붙잡기 세션, 연속 실패/성공
+  private bellClock = createBellClock();
+  private ringId = 0;
+  private phoneStrength = 0;
+  private phoneHz = 0;
+  private shadowSlots: number[] = [];
+  private nearestSlotId: number | null = null;
+  private catchSession: CatchSession | null = null;
+  private revealedSlots = new Set<number>();
+  private failStreak = 0;
+  private streak = 0;
 
   constructor(private readonly d: ControllerDeps) {
     d.audio.onCaption((c) => {
@@ -394,8 +408,15 @@ export class GameController {
     this.emit();
   }
   help(): void {
+    if (this.app.phase === 'PAUSED') return;
+    // 새 캐치: 붙잡는 중의 도와줘는 티니핑을 잠시 느리게 한다 (시간·필요한 터치 수는 그대로)
+    if (this.app.phase === 'HUNT_ENCOUNTER' && this.huntEncounterStage === 'catch' && this.catchSession) {
+      this.catchSession.slow();
+      this.emit();
+      return;
+    }
     const s = this.currentSession();
-    if (!s || this.app.phase === 'PAUSED') return;
+    if (!s) return;
     this.inactivity.reset();
     s.act({ type: 'help' });
     this.afterStep();
@@ -413,6 +434,18 @@ export class GameController {
 
   /** 디버그/e2e 시임: 현재 단계를 끝내는 행동을 실행한다 */
   debugSolveStep(): boolean {
+    // 새 캐치: 찾는 중이면 가장 가까운 그림자를 드러내고, 붙잡는 중이면 남은 터치를 모두 채운다
+    if (this.app.phase === 'HUNT_SEEKING') {
+      this.assistBell();
+      return true;
+    }
+    if (this.app.phase === 'HUNT_ENCOUNTER' && this.huntEncounterStage === 'catch' && this.catchSession) {
+      const session = this.catchSession;
+      while (session.view().status === 'catching') session.touch();
+      this.afterCatchStep();
+      this.emit();
+      return true;
+    }
     const s = this.currentSession();
     if (!s) return false;
     const epoch = this.epoch;
@@ -430,6 +463,7 @@ export class GameController {
     if (phase === 'HUNT_ENCOUNTER') {
       if (this.huntEncounterStage === 'request' && this.mini?.done) this.afterHuntRequest();
       else if (this.huntEncounterStage === 'capture' && this.capture?.done) void this.finishCatch();
+      else if (this.huntEncounterStage === 'catch') this.afterCatchStep();
     }
   }
 
@@ -528,6 +562,10 @@ export class GameController {
       surfaceReady: !!this.d.ar?.surfaceHit(),
       arrow: arrowForSession(sess, cam),
       encounterStage: this.huntEncounterStage,
+      phone: { strength: this.phoneStrength, hz: this.phoneHz, ringId: this.ringId, shadowSlots: this.shadowSlots, nearestSlot: this.nearestSlotId },
+      catch: this.catchSession && this.huntSlot !== null ? { slot: this.huntSlot, view: this.catchSession.view() } : null,
+      failStreak: this.failStreak,
+      streak: this.streak,
       offerRehide: this.huntOfferRehide,
       canStartSeeking: sess.phase === 'HIDING' && sess.friends.length === sess.roster.length && sess.roster.length > 0,
     };
@@ -671,11 +709,52 @@ export class GameController {
     this.emit();
   }
 
-  /** 월드에서 눌린 점. HUD 위의 탭과 낡은 epoch는 무시한다 */
+  /** 월드 친구의 화면 사각형을 만드는 공통 입력(눌림과 종 놓기가 같은 사각형을 쓴다) */
+  private rectOf(slot: number, cam: NonNullable<ReturnType<NonNullable<ControllerDeps['ar']>['cameraState']>>): ReturnType<typeof worldFriendRect> {
+    const f = this.huntSession?.friends.find((x) => x.slot === slot);
+    if (!f) return null;
+    return worldFriendRect({
+      friend: { slot: f.slot, pos: this.catchSession && this.huntSlot === slot ? this.catchSession.view().pos : f.pos, found: f.found },
+      viewInverse: cam.viewInverse,
+      projection: cam.projection,
+      viewport: cam.viewport,
+      baseSizePx: (d) => Math.max(CATCH.touchMinPx, 180 / Math.max(d, 0.3)),
+      camPos: cam.pos,
+    });
+  }
+
+  /**
+   * 월드에서 눌린 점. HUD 위의 탭과 낡은 epoch는 무시한다.
+   * - 찾는 중: 그림자를 직접 눌러도 드러나지 않는다 — "종을 놓아 봐" 안내만 나온다
+   * - 붙잡는 중: 드러난 친구를 누르면 한 번 센다 (96px 이상의 넉넉한 영역)
+   */
   tapWorld(pointer: { x: number; y: number }, epoch: number): void {
     const sess = this.huntSession;
     const cam = this.d.ar?.cameraState();
-    if (!sess || !cam || epoch !== this.epoch || this.app.phase !== 'HUNT_SEEKING') return;
+    if (!sess || !cam || epoch !== this.epoch) return;
+
+    if (this.app.phase === 'HUNT_ENCOUNTER' && this.huntEncounterStage === 'catch') {
+      const session = this.catchSession;
+      const slot = this.huntSlot;
+      if (!session || slot === null || session.view().status !== 'catching') return;
+      const hit = pickWorldFriend({
+        friends: [{ slot, pos: session.view().pos, found: false }],
+        pointer,
+        viewInverse: cam.viewInverse,
+        projection: cam.projection,
+        viewport: cam.viewport,
+        blockers: this.huntBlockers,
+        baseSizePx: (d) => Math.max(CATCH.touchMinPx, 180 / Math.max(d, 0.3)),
+        camPos: cam.pos,
+      });
+      if (hit === null) return;
+      session.touch();
+      this.afterCatchStep();
+      this.emit();
+      return;
+    }
+
+    if (this.app.phase !== 'HUNT_SEEKING') return;
     const probes = sess.friends.map((f) => ({ slot: f.slot, pos: f.pos, found: f.found }));
     const slot = pickWorldFriend({
       friends: probes,
@@ -688,48 +767,140 @@ export class GameController {
       camPos: cam.pos,
     });
     if (slot === null) return;
-    const target = sess.friends.find((f) => f.slot === slot)!;
-    const dist = Math.hypot(target.pos[0] - cam.pos[0], target.pos[1] - cam.pos[1], target.pos[2] - cam.pos[2]);
-    const { session, feedback } = tapFriend(sess, slot, dist);
-    this.huntSession = session;
-    this.huntFeedback = feedback;
-    if (feedback === 'too-far') {
+    // 그림자를 눌러서는 드러나지 않는다: 종을 끌어다 놓아야 한다 (벌이 아니라 안내)
+    this.huntMessage = MSG.bell;
+    this.huntFeedback = null;
+    this.d.ar?.huntEffect('bounce', slot);
+    this.emit();
+  }
+
+  /**
+   * 종을 놓았다. 화면에 보이는 그림자들 가운데 종이 놓인 곳과 겹치는 것을 **카메라에 가장 가까운 하나만** 고른다.
+   * 그 친구가 탭 가능 거리 안이면 모습이 드러나고 붙잡기가 시작된다. 멀면 안내만, 겹침이 없으면 miss(종이 폰으로 돌아온다). 모두 벌이 없다.
+   */
+  dropBell(pointer: { x: number; y: number }, epoch: number): 'revealed' | 'too-far' | 'miss' {
+    const sess = this.huntSession;
+    const cam = this.d.ar?.cameraState();
+    if (!sess || !cam || epoch !== this.epoch || this.app.phase !== 'HUNT_SEEKING') return 'miss';
+    const def = HUNT_LEVELS[sess.level];
+    let best: { slot: number; dist: number } | null = null;
+    for (const f of sess.friends) {
+      if (f.found) continue;
+      const d = Math.hypot(f.pos[0] - cam.pos[0], f.pos[1] - cam.pos[1], f.pos[2] - cam.pos[2]);
+      if (d > def.visibleM) continue; // 그림자가 보이는 거리 밖
+      const rect = this.rectOf(f.slot, cam);
+      if (!bellHitsShadow({ bell: pointer, rect, slackPx: 12 })) continue;
+      if (!best || d < best.dist) best = { slot: f.slot, dist: d };
+    }
+    if (!best) {
+      this.huntMessage = null;
+      this.emit();
+      return 'miss';
+    }
+    if (best.dist > def.tapM) {
       this.huntMessage = MSG.tooFar; // 벌이 아니다: 친구가 몸을 흔들며 안내한다
-      this.d.ar?.huntEffect('bounce', slot);
+      this.huntFeedback = 'too-far';
+      this.d.ar?.huntEffect('bounce', best.slot);
       this.emit();
-      return;
+      return 'too-far';
     }
+    // 세션 상태기계를 거친다: SEEKING → ENCOUNTER(이 친구). 이렇게 해야 마지막 친구를 잡았을 때 판이 DONE이 된다
+    const { session, feedback } = tapFriend(sess, best.slot, best.dist);
     if (feedback !== 'found') {
-      this.emit();
-      return;
+      // 거리 판정이 위에서 이미 끝났으므로 여기 오면 안 된다. 안전하게 아무 일도 하지 않는다
+      return 'miss';
     }
+    this.huntSession = session;
     this.huntMessage = null;
-    this.beginHuntEncounter(slot);
+    this.huntFeedback = null;
+    this.beginHuntEncounter(best.slot);
+    return 'revealed';
+  }
+
+  /** 종을 짧게 탭했다(끌기가 어려운 아이를 위한 대체 입력): 카메라에 가장 가까운 보이는 그림자에 종이 날아간다 */
+  assistBell(): 'revealed' | 'too-far' | 'miss' {
+    const sess = this.huntSession;
+    const cam = this.d.ar?.cameraState();
+    if (!sess || !cam || this.app.phase !== 'HUNT_SEEKING') return 'miss';
+    const def = HUNT_LEVELS[sess.level];
+    let best: { slot: number; dist: number; rect: NonNullable<ReturnType<typeof worldFriendRect>> } | null = null;
+    for (const f of sess.friends) {
+      if (f.found) continue;
+      const d = Math.hypot(f.pos[0] - cam.pos[0], f.pos[1] - cam.pos[1], f.pos[2] - cam.pos[2]);
+      if (d > def.visibleM) continue;
+      const rect = this.rectOf(f.slot, cam);
+      if (!rect) continue; // 시야 밖·카메라 뒤는 날아갈 곳이 없다
+      if (!best || d < best.dist) best = { slot: f.slot, dist: d, rect };
+    }
+    if (!best) return 'miss';
+    return this.dropBell({ x: best.rect.x + best.rect.w / 2, y: best.rect.y + best.rect.h / 2 }, this.epoch);
   }
 
   setHuntBlockers(rects: ScreenRect[]): void {
     this.huntBlockers = rects;
   }
 
+  /**
+   * 종을 놓아 모습이 드러났다: 곧바로 붙잡기를 시작한다. 시도 설정(터치 수·시간)은 연속 실패 횟수에 따라 정해진다.
+   * (옛 흐름의 부탁 놀이·모양 그리기는 연결하지 않는다. 코드는 남아 있다 — legacyEncounter 참고)
+   */
   private beginHuntEncounter(slot: number): void {
     const run = this.save.activeRun!;
-    const world = this.d.content.worlds.find((w) => w.id === run.worldId)!;
-    const base = planEncounter({ slot: run.slots[slot]!, slotIndex: slot, save: this.save, run, worldCap: world.levelCap });
-    // 숨바꼭질에서는 친구가 이미 눈앞에 나타났으므로 "발견 소품 탭" 단계가 없다. 곧바로 부탁이다.
-    this.plan = { ...base, peekRevealed: true, peekPropCount: 0 };
-    this.mini = createMiniGame(this.plan);
-    this.capture = null;
-    this.pendingCatchResult = null;
+    const sess = this.huntSession;
+    const friend = sess?.friends.find((f) => f.slot === slot);
+    if (!sess || !friend) return;
+    const ch = this.d.content.characters.find((c) => c.id === run.slots[slot]!.characterId);
+    // 같은 친구를 다시 드러내도 처음부터 시작한다. seed는 판 seed·slot·시도 횟수로 정해 재현 가능하게 한다
+    this.catchSession = createCatchSession({
+      anchor: friend.pos,
+      grade: ch?.grade ?? '일반',
+      seed: (run.seed ^ (slot * 7919) ^ (this.attemptCount++ * 104729)) >>> 0,
+      attempt: nextAttempt(this.failStreak),
+    });
+    this.revealedSlots.add(slot);
+    this.pendingCatchResult = { errors: 0, hintUsed: false, manualAssist: false, autoAssist: false };
     this.huntSlot = slot;
-    this.huntEncounterStage = 'request';
+    this.huntEncounterStage = 'catch';
+    this.captureSlot = { runId: run.id, slotIndex: slot };
     this.newFriend = !(run.slots[slot]!.characterId in this.save.friends);
     this.lastCaughtId = run.slots[slot]!.characterId;
     this.inactivity.reset();
-    this.inactivity.setCounting(true);
+    this.inactivity.setCounting(false); // 붙잡기는 터치가 곧 입력이고 시간 초과는 벌이 아니라서 무입력 정지를 세지 않는다
     this.dispatch({ type: 'HUNT_ENCOUNTER' });
-    this.d.ar?.huntEffect('bounce', slot);
-    void this.d.audio.playCue(this.plan.miniGameId);
+    this.syncHuntFriends();
+    this.d.ar?.huntEffect('reveal', slot);
+    this.d.audio.sfx('chime');
+    void this.d.audio.playCue('reveal');
     this.emit();
+  }
+  private attemptCount = 0;
+
+  /** 터치·시간 뒤에 붙잡기 상태를 확인한다: 잡혔으면 저장, 도망갔으면 그림자로 돌려보낸다 */
+  private afterCatchStep(): void {
+    const session = this.catchSession;
+    const slot = this.huntSlot;
+    if (!session || slot === null || this.huntEncounterStage !== 'catch') return;
+    const v = session.view();
+    if (v.status === 'caught') {
+      this.huntEncounterStage = 'reveal'; // 저장되는 동안 더 이상 터치를 받지 않는다
+      this.failStreak = 0;
+      this.streak += 1;
+      void this.finishCatch(); // 폰으로 빨려 드는 효과는 저장이 끝난 뒤(completeHuntCatch)에 낸다
+    } else if (v.status === 'escaped') {
+      this.failStreak += 1;
+      this.streak = 0;
+      this.catchSession = null;
+      this.revealedSlots.delete(slot);
+      this.huntSlot = null;
+      this.huntEncounterStage = null;
+      this.captureSlot = null;
+      this.huntMessage = null;
+      if (this.huntSession) this.huntSession = abandonEncounter(this.huntSession); // 다시 찾는 상태로(그림자)
+      this.dispatch({ type: 'HUNT_BACK_TO_SEEK' });
+      this.syncHuntFriends(); // 다시 그림자로
+      this.d.ar?.huntEffect('bounce', slot);
+      this.emit();
+    }
   }
 
   /** 도움: 가장 가까운 못 찾은 친구에게 화살표·발자국(1회), 후광(2회). 오류·보상에는 영향이 없다 */
@@ -769,13 +940,17 @@ export class GameController {
       sess.friends.map((f, i) => {
         const ch = content.characters.find((c) => c.id === f.characterId);
         const a = content.appearances.find((x) => x.id === (this.save.friends[f.characterId]?.activeAppearanceId ?? ch?.primaryAppearanceId)) ?? null;
-        return { slot: f.slot, pos: f.pos, found: f.found, appearance: a, color: palette[i % palette.length]! };
+        const pos = this.catchSession && this.huntSlot === f.slot ? this.catchSession.view().pos : f.pos;
+        return { slot: f.slot, pos, found: f.found, appearance: a, color: palette[i % palette.length]!, mode: this.revealedSlots.has(f.slot) ? ('revealed' as const) : ('shadow' as const) };
       }),
     );
     this.d.ar?.setHuntFrame({ level: sess.level, helped: (slot) => this.huntSession?.helpLevel[slot] ?? 0 });
   }
 
-  /** 부탁이 끝났을 때 하트 캐치 단계로 */
+  /**
+   * [옛 흐름 — 지금은 연결되지 않음] 부탁이 끝났을 때 모양 따라 그리기 단계로.
+   * 쥬얼스타폰 캐치에서는 부르지 않는다(huntEncounterStage가 'request'가 되는 길이 없다). 나중에 다시 쓸 수 있게 코드와 패널을 남겨 둔다.
+   */
   private afterHuntRequest(): void {
     this.pendingCatchResult = this.mini!.result();
     // 따라 그리는 모양은 지금 만난 친구가 좋아하는 모양이다(같은 친구는 늘 같은 모양)
@@ -796,8 +971,8 @@ export class GameController {
     if (!sess || slot === null) return;
     this.catchUiOwed = false;
     this.huntSession = finishEncounter(sess);
+    this.d.ar?.huntEffect('absorb', slot);
     this.d.ar?.markHuntFound(slot);
-    this.d.ar?.huntEffect('burst', slot);
     this.d.ar?.showFootprints(null);
     this.d.audio.sfx('catch');
     void this.d.audio.playCue(this.newFriend ? 'new-friend' : 'again');
@@ -805,6 +980,8 @@ export class GameController {
     this.plan = null;
     this.mini = null;
     this.capture = null;
+    this.catchSession = null;
+    this.revealedSlots.delete(slot);
     this.pendingCatchResult = null;
     this.huntEncounterStage = null;
     this.huntSlot = null;
@@ -865,18 +1042,30 @@ export class GameController {
   private tickHunt(dt: number): boolean {
     const phase = this.app.phase;
     if (phase === 'HUNT_HIDING' || phase === 'HUNT_SEEKING') {
+      // 찾으러 걸어 다니는 시간도 아이의 플레이 시간이다(붙잡기는 한 번에 10초뿐). 숨기기는 보호자 시간이라 세지 않는다
+      if (phase === 'HUNT_SEEKING') this.activeMs += dt;
       if (this.huntSession) {
         const next = huntTick(this.huntSession, dt);
         if (next !== this.huntSession) {
           this.huntSession = next;
           if (!next.nudge && this.huntMessage === MSG.tooFar) this.huntMessage = null;
         }
-        this.emit(); // 화살표·고리 상태는 매 프레임 바뀐다
+        if (phase === 'HUNT_SEEKING') this.tickBell(dt);
+        this.emit(); // 화살표·고리·종 상태는 매 프레임 바뀐다
       }
       return true;
     }
     if (phase === 'HUNT_ENCOUNTER') {
       this.activeMs += dt;
+      if (this.huntEncounterStage === 'catch' && this.catchSession) {
+        // 붙잡는 동안: 티니핑이 떠돌고 시간이 흐른다. 터치가 곧 입력이라 무입력 정지는 세지 않는다
+        this.catchSession.tick(dt);
+        const slot = this.huntSlot;
+        if (slot !== null && this.catchSession.view().status === 'catching') this.d.ar?.moveHuntFriend(slot, this.catchSession.view().pos);
+        this.afterCatchStep();
+        this.emit();
+        return true;
+      }
       const view = this.currentSession()?.view() as { demoing?: boolean } | null | undefined;
       this.inactivity.setCounting(!view?.demoing);
       this.inactivity.tick(dt);
@@ -890,6 +1079,36 @@ export class GameController {
       return true;
     }
     return false;
+  }
+
+  /**
+   * 쥬얼스타폰의 종: 가장 가까운 못 찾은 친구까지의 거리로 세기를 정하고, 박자에 맞춰 울린다.
+   * 감지 반경 = 단계의 visibleM + ringExtraM. 그림자는 visibleM 안이고 시야에 들어올 때 선다.
+   */
+  private tickBell(dt: number): void {
+    const sess = this.huntSession;
+    const cam = this.d.ar?.cameraState();
+    if (!sess || !cam) {
+      this.phoneStrength = 0;
+      this.phoneHz = 0;
+      this.shadowSlots = [];
+      this.nearestSlotId = null;
+      return;
+    }
+    const def = HUNT_LEVELS[sess.level];
+    const near = nearestUnfound(sess, cam.pos);
+    this.nearestSlotId = near ? near.slot : null;
+    const strength = near ? ringStrength(near.dist, def.visibleM + CATCH.ringExtraM) : 0;
+    const cue = bellCue(strength);
+    this.phoneStrength = strength;
+    this.phoneHz = cue.hz;
+    this.shadowSlots = sess.friends
+      .filter((f) => !f.found && Math.hypot(f.pos[0] - cam.pos[0], f.pos[1] - cam.pos[1], f.pos[2] - cam.pos[2]) <= def.visibleM && this.rectOf(f.slot, cam) !== null)
+      .map((f) => f.slot);
+    if (this.bellClock.advance(dt, cue.hz)) {
+      this.ringId += 1;
+      this.d.audio.bell?.(strength);
+    }
   }
 
   // ───────── 일시정지 / 재개 / 종료 ─────────
@@ -949,6 +1168,8 @@ export class GameController {
     this.plan = null;
     this.mini = null;
     this.capture = null;
+    this.catchSession = null;
+    this.revealedSlots.clear();
     this.stageModel = null;
     this.pendingCatchResult = null;
   }

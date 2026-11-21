@@ -33,7 +33,9 @@ export interface ARRuntime {
   /** 찾는 동안 매 프레임 표시 방식을 정하는 데 필요한 값 */
   setHuntFrame(args: { level: HuntLevel; helped: (slot: number) => 0 | 1 | 2 }): void;
   markHuntFound(slot: number): void;
-  huntEffect(kind: 'burst' | 'bounce', slot: number): void;
+  /** 월드 친구의 위치를 바꾼다(붙잡는 동안 떠돈다). 높이는 유지된다 */
+  moveHuntFriend(slot: number, pos: V3): void;
+  huntEffect(kind: 'burst' | 'bounce' | 'reveal' | 'absorb', slot: number): void;
   showFootprints(to: V3 | null): void;
   clearHunt(): void;
 }

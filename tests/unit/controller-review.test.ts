@@ -3,6 +3,7 @@ import { getContent } from '../../src/content';
 import { createAudioService } from '../../src/audio/AudioService';
 import { GameController, type ControllerDeps } from '../../src/app/GameController';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
+import { beginEncounterAt } from '../helpers/rigRun';
 import { fakeCamera, makeFakeAR, type FakeAR } from '../helpers/fakeAR';
 import { SaveFailedError, type LoadResult, type SaveRepository } from '../../src/storage/SaveRepository';
 import { createDefaultSave, validateSave, SaveValidationError } from '../../src/core/saveSchema';
@@ -32,9 +33,8 @@ async function seekingRound(c: GameController, ar: FakeAR): Promise<void> {
 }
 /** slot 하나를 찾아 부탁과 캐치를 끝낸다 */
 async function findSlot(c: GameController, ar: FakeAR, slot: number): Promise<void> {
-  ar.camera = fakeCamera([slot * 1.2, 0, -1]);
-  c.tapWorld({ x: 200, y: 200 }, c.getState().epoch);
-  for (let k = 0; k < 2; k++) c.debugSolveStep();
+  beginEncounterAt(c, ar, slot);
+  c.debugSolveStep();
   await c.flush();
 }
 
@@ -61,10 +61,9 @@ describe('리뷰 #1 손상된 저장: 복구 선택이 사라지지 않는다', 
     const c = await mk(new CorruptRepo(content), { ar });
     await seekingRound(c, ar);
     expect(c.getState().app.phase).toBe('HUNT_SEEKING');
-    ar.camera = fakeCamera([0, 0, -1]);
-    c.tapWorld({ x: 200, y: 200 }, c.getState().epoch);
+    expect(beginEncounterAt(c, ar, 0)).toBe('revealed');
     expect(c.getState().app.phase).toBe('HUNT_ENCOUNTER');
-    for (let k = 0; k < 2; k++) c.debugSolveStep();
+    c.debugSolveStep();
     await c.flush();
     expect(c.getState().app.phase).toBe('HUNT_SEEKING'); // 저장은 못 하지만 아이는 멈추지 않는다
     expect(Object.keys(c.getState().save.friends)).toHaveLength(1);

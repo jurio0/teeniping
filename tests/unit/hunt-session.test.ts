@@ -262,3 +262,37 @@ describe('undoHide', () => {
     expect(undoHide(k)).toBe(k);
   });
 });
+
+import { abandonEncounter } from '../../src/core/hunt/hunt';
+
+describe('abandonEncounter: 붙잡기에서 도망간 친구를 다시 찾는 상태로 (벌 없음)', () => {
+  const seeking = () => {
+    let s = createHunt(1, ['a', 'b', 'c', 'd', 'e']);
+    for (let i = 0; i < 5; i++) s = hide(s, [i * 1.2, 0, -3]).session;
+    return startSeeking(s);
+  };
+  test('ENCOUNTER → SEEKING으로 돌아오고 친구는 못 찾은 채로 남는다', () => {
+    const s = tapFriend(seeking(), 2, 1).session;
+    expect(s.phase).toBe('ENCOUNTER');
+    const back = abandonEncounter(s);
+    expect(back.phase).toBe('SEEKING');
+    expect(back.activeSlot).toBeNull();
+    expect(back.friends.every((f) => !f.found)).toBe(true);
+  });
+  test('다시 같은 친구를 찾을 수 있다', () => {
+    const back = abandonEncounter(tapFriend(seeking(), 2, 1).session);
+    const again = tapFriend(back, 2, 1);
+    expect(again.feedback).toBe('found');
+    expect(again.session.phase).toBe('ENCOUNTER');
+  });
+  test('ENCOUNTER가 아니면 아무 일도 없다 (같은 객체)', () => {
+    const s = seeking();
+    expect(abandonEncounter(s)).toBe(s);
+  });
+  test('도움 단계는 그대로 유지된다 (도망가도 도움을 잃지 않는다)', () => {
+    let s = seeking();
+    s = help(s, 2);
+    const enc = tapFriend(s, 2, 1).session;
+    expect(abandonEncounter(enc).helpLevel[2]).toBe(1);
+  });
+});

@@ -257,8 +257,13 @@ export function createARRuntime(env: ARRuntimeEnv = { isSecureContext: window.is
     markHuntFound(slot: number): void {
       hunt?.markFound(slot);
     },
+    moveHuntFriend(slot: number, pos): void {
+      hunt?.moveFriend(slot, pos);
+    },
     huntEffect(kind, slot): void {
       if (kind === 'burst') hunt?.burst(slot);
+      else if (kind === 'reveal') hunt?.reveal(slot);
+      else if (kind === 'absorb') hunt?.absorb(slot, cameraPos);
       else hunt?.bounce(slot);
     },
     showFootprints(to): void {

@@ -140,7 +140,8 @@ describe('HuntHud', () => {
   test('멀리서 눌러 too-far이면 "더 가까이 가 볼까?" 안내가 보인다', async () => {
     const { controller, ar, render } = await seeking();
     ar.camera = fakeCamera([0, 0, 2.5]);
-    controller.tapWorld({ x: 200, y: 200 }, controller.getState().epoch);
+    // 멀리서 그림자 쪽으로 종을 놓으면 아직 닿지 않는다는 안내가 나온다
+    controller.dropBell({ x: 200, y: 200 }, controller.getState().epoch);
     render(<HuntHud />);
     expect(text()).toContain('더 가까이 가 볼까?');
   });
