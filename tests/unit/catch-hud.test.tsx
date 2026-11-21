@@ -336,12 +336,27 @@ describe('붙잡는 화면 (CatchHud)', () => {
   });
 });
 
-describe('초상 등장 연출 → 드러난 친구 얼굴이 폰에 들어가는 연출', () => {
-  test('움직임 줄이기가 꺼져 있으면 붙잡기 화면 폰의 반짝임이 켜질 수 있다 (sparkle 스타일은 Task 6 연속 별)', async () => {
+describe('새 친구 도장 (옛 초상 등장 연출을 대신한다)', () => {
+  const stamp = () => q('[data-testid="new-friend-stamp"]');
+  test('처음 만나는 친구면 도장이 보이고, 움직임 줄이기가 꺼져 있으면 애니메이션 클래스를 가진다', async () => {
     const { controller, ar, render } = await setup();
     controller.dropBell(shadowAt(ar, 0), controller.getState().epoch);
     render(<CatchHud />);
-    expect(q('svg.jewelstar-phone')).not.toBeNull();
-    expect(q('svg.jewelstar-phone')!.getAttribute('data-quiet')).toBe('true'); // 붙잡는 동안 종은 조용하다
+    expect(stamp()).not.toBeNull();
+    expect(stamp()!.textContent).toContain('새 친구');
+    expect(stamp()!.classList.contains('animate')).toBe(true);
+  });
+  test('움직임 줄이기가 켜져 있으면 애니메이션 클래스가 붙지 않는다', async () => {
+    const { controller, ar, render } = await setup({ reducedMotion: true });
+    controller.dropBell(shadowAt(ar, 0), controller.getState().epoch);
+    render(<CatchHud />);
+    expect(stamp()).not.toBeNull();
+    expect(stamp()!.classList.contains('animate')).toBe(false);
+  });
+  test('붙잡는 동안 폰의 종은 조용하다 (울림은 찾는 동안만)', async () => {
+    const { controller, ar, render } = await setup();
+    controller.dropBell(shadowAt(ar, 0), controller.getState().epoch);
+    render(<CatchHud />);
+    expect(q('svg.jewelstar-phone')!.getAttribute('data-quiet')).toBe('true');
   });
 });

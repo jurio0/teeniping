@@ -66,13 +66,6 @@ describe('움직임 줄이기가 앱 전체에 전달된다', () => {
   });
 });
 
-describe('초상 등장 연출', () => {
-  // 옛 HuntEncounter(부탁·그리기 패널)의 초상은 새 붙잡기 화면(CatchHud, 계획 Task 5)으로 옮겨 다시 시험한다.
-  // 새 흐름에서는 부탁 계획이 없어 HuntEncounter가 그려지지 않는다.
-  test.todo('움직임 줄이기가 꺼져 있으면 초상(드러난 친구)에 등장 애니메이션 클래스가 붙는다 — Task 5에서 CatchHud로 옮김');
-  test.todo('움직임 줄이기가 켜져 있으면 붙지 않는다 — Task 5에서 CatchHud로 옮김');
-});
-
 describe('색종이 연출 (캐치 확정)', () => {
   const finishDrawing = async (controller: GameController) => {
     controller.debugSolveStep(); // 붙잡기를 끝낸다
