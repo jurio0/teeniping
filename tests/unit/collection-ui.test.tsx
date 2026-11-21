@@ -77,12 +77,12 @@ describe('도감 화면', () => {
     expect(q('[data-testid="open-collection"]')).toBeNull();
   });
 
-  test('친구 3마리면 3/19이고 해당 3칸만 만난 칸이다', async () => {
+  test('친구 3마리면 3/전체이고 해당 3칸만 만난 칸이다', async () => {
     await mount(['limeping', 'museping', 'poljjakping']);
     await act(async () => q('[data-testid="open-collection"]')!.click());
-    expect(q('[data-testid="collection-count"]')!.textContent).toContain('3/19');
+    expect(q('[data-testid="collection-count"]')!.textContent).toContain(`3/${content.characters.length}`);
     const cells = all('[data-testid^="dex-"]');
-    expect(cells).toHaveLength(19);
+    expect(cells).toHaveLength(content.characters.length);
     expect(cells.filter((c) => c.getAttribute('data-met') === 'true').map((c) => c.getAttribute('data-testid')).sort()).toEqual(['dex-limeping', 'dex-museping', 'dex-poljjakping']);
   });
 
@@ -108,7 +108,7 @@ describe('도감 화면', () => {
     expect(q('[data-testid="dex-limeping"]')!.classList.contains('silhouette')).toBe(false);
   });
 
-  test('19마리를 모두 만나면 "도감 완성!"이 보인다. 아니면 안 보인다', async () => {
+  test('전체를 모두 만나면 "도감 완성!"이 보인다. 아니면 안 보인다', async () => {
     await mount(['limeping']);
     await act(async () => q('[data-testid="open-collection"]')!.click());
     expect(q('[data-testid="collection-complete"]')).toBeNull();
@@ -117,7 +117,7 @@ describe('도감 화면', () => {
     root = createRoot(container);
     await mount(content.characters.map((c) => c.id));
     await act(async () => q('[data-testid="open-collection"]')!.click());
-    expect(q('[data-testid="collection-count"]')!.textContent).toContain('19/19');
+    expect(q('[data-testid="collection-count"]')!.textContent).toContain(`${content.characters.length}/${content.characters.length}`);
     expect(q('[data-testid="collection-complete"]')!.textContent).toContain('도감 완성');
   });
 

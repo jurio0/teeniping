@@ -1,5 +1,6 @@
 export type GameMode = 'ar' | 'flat';
 import type { ShapeId } from './minigames/shapes';
+import type { SeasonId } from '../content/roster';
 
 export type MiniGameId = 'gift' | 'bubbles' | 'memory' | 'bloom' | 'echo';
 export type Level = 0 | 1 | 2 | 3;
@@ -32,8 +33,14 @@ export interface CharacterDef {
   defaultMiniGame: MiniGameId;
   allowedMiniGames: MiniGameId[];
   requestShapes: Shape[];
-  /** 캐치 때 따라 그리는 모양. 같은 친구는 늘 같은 모양이다 */
+  /** 캐치 때 따라 그리는 모양(옛 흐름용; 새 캐치 방식에서는 쓰이지 않는다) */
   traceShape: ShapeId;
+  /** 도감 탭이 되는 시즌. 여러 시즌에 모습이 있으면 가장 이른 시즌 */
+  seasonId: SeasonId;
+  /** 원본 등급 중 가장 높은 것. 희귀도(붙잡을 때의 속도 등)에 쓴다 */
+  grade: SourceGrade;
+  /** 'twin'은 두 마리가 한 장의 카드인 캐릭터(노라핑&노리핑 등) */
+  kind: 'single' | 'twin';
   nameCueId: string;
   contentProvenance: 'game-authored';
 }

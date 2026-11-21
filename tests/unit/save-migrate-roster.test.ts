@@ -9,10 +9,10 @@ const content = getContent();
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const friend = (appearance: string) => ({ firstCaughtAt: 'T', friendshipPoints: 2, unlockedAppearanceIds: [appearance], activeAppearanceId: appearance });
 
-/** 1기 로스터 시절에 만들어진 저장: 지금 콘텐츠에 없는 친구(차차핑)와 옛 모습(hachuping-s1)을 가진 하츄핑이 있다 */
+/** 로스터가 바뀌기 전에 만들어진 저장: 지금 콘텐츠에 없는 친구(chachaping)와, 지금 목록에 없는 모습(hachuping-gone)을 가진 하츄핑이 있다 */
 function oldSave(): any {
   const s: any = clone(createDefaultSave('T', content));
-  s.friends = { chachaping: friend('chachaping-main'), hachuping: friend('hachuping-s1') };
+  s.friends = { chachaping: friend('chachaping-main'), hachuping: friend('hachuping-gone') };
   s.garden.friendSlots = ['chachaping', 'hachuping', null];
   s.favoriteCharacterId = 'chachaping';
   s.recentEncounters = [{ characterId: 'chachaping', miniGameId: 'bloom' }, { characterId: 'hachuping', miniGameId: 'gift' }];

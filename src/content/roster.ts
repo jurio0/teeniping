@@ -1,5 +1,6 @@
-import type { CharacterDef, MiniGameId } from '../core/types';
-import type { ShapeId } from '../core/minigames/shapes';
+import type { CharacterDef, MiniGameId, SourceGrade } from '../core/types';
+import { SHAPE_IDS, type ShapeId } from '../core/minigames/shapes';
+import { ROSTER_DATA } from './rosterData.generated';
 
 export interface RosterSource {
   appearanceId: string;
@@ -7,28 +8,20 @@ export interface RosterSource {
   sourcePath: string;
 }
 
-/** 7기 스테이지 친구 19마리 (설계: 2026-11-15-season7-collection-heart-draw-design.md). 경로는 manifest 상대 경로. */
-export const ROSTER_SOURCES: RosterSource[] = [
-  { appearanceId: 'hachuping-s7', characterId: 'hachuping', sourcePath: 'characters/07_7기_스테이지/02_로열_티니핑/하츄핑_07.webp' },
-  { appearanceId: 'limeping-main', characterId: 'limeping', sourcePath: 'characters/07_7기_스테이지/02_로열_티니핑/라임핑.webp' },
-  { appearanceId: 'lemonping-main', characterId: 'lemonping', sourcePath: 'characters/07_7기_스테이지/02_로열_티니핑/레몬핑.webp' },
-  { appearanceId: 'cherryping-main', characterId: 'cherryping', sourcePath: 'characters/07_7기_스테이지/02_로열_티니핑/체리핑.webp' },
-  { appearanceId: 'museping-main', characterId: 'museping', sourcePath: 'characters/07_7기_스테이지/03_레전드_티니핑/뮤즈핑.webp' },
-  { appearanceId: 'divaping-main', characterId: 'divaping', sourcePath: 'characters/07_7기_스테이지/03_레전드_티니핑/디바핑.webp' },
-  { appearanceId: 'nangnangping-main', characterId: 'nangnangping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/낭낭핑.webp' },
-  { appearanceId: 'nyanyangping-main', characterId: 'nyanyangping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/냐냥핑.webp' },
-  { appearanceId: 'ppabamping-main', characterId: 'ppabamping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/빠밤핑.webp' },
-  { appearanceId: 'sigoreuping-main', characterId: 'sigoreuping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/시고르핑.webp' },
-  { appearanceId: 'ariaping-main', characterId: 'ariaping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/아리아핑.webp' },
-  { appearanceId: 'aseoping-main', characterId: 'aseoping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/아서핑.webp' },
-  { appearanceId: 'angangping-main', characterId: 'angangping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/앙앙핑.webp' },
-  { appearanceId: 'ingingping-main', characterId: 'ingingping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/잉잉핑.webp' },
-  { appearanceId: 'kodiping-main', characterId: 'kodiping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/코디핑.webp' },
-  { appearanceId: 'takaping-main', characterId: 'takaping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/타카핑.webp' },
-  { appearanceId: 'tikiping-main', characterId: 'tikiping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/티키핑.webp' },
-  { appearanceId: 'pangpangping-main', characterId: 'pangpangping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/팡팡핑.webp' },
-  { appearanceId: 'poljjakping-main', characterId: 'poljjakping', sourcePath: 'characters/07_7기_스테이지/01_일반_티니핑/폴짝핑.webp' },
-];
+/** 시즌 id. 도감 탭의 순서이기도 하다 */
+export type SeasonId = 's1' | 's2' | 's3' | 's4' | 's5' | 's6' | 's7' | 'movie1' | 'movie2' | 'misc';
+export const SEASON_IDS: readonly SeasonId[] = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 'movie1', 'movie2', 'misc'];
+export const SEASON_NAME_KO: Record<SeasonId, string> = {
+  s1: '1기', s2: '2기', s3: '3기', s4: '4기', s5: '5기', s6: '6기', s7: '7기', movie1: '극장판 1편', movie2: '극장판 2편', misc: '기타',
+};
+
+/**
+ * 모든 모습의 원본 경로(약 199개). 생성 데이터(rosterData.generated.ts)에서 만든다. 경로는 manifest 상대 경로.
+ * 자산 빌드가 이 목록을 public/assets/characters/로 복사한다.
+ */
+export const ROSTER_SOURCES: RosterSource[] = ROSTER_DATA.flatMap((r) =>
+  r.appearances.map((a) => ({ appearanceId: a.id, characterId: r.id, sourcePath: a.sourcePath })),
+);
 
 const BASE: MiniGameId[] = ['gift', 'bubbles', 'echo'];
 
@@ -36,50 +29,58 @@ export function deriveAllowedMiniGames(defaultGame: MiniGameId, storyGames: Mini
   return [...new Set<MiniGameId>([defaultGame, ...BASE, ...storyGames])];
 }
 
-interface RosterRow {
-  id: string;
-  nameKo: string;
-  worldId: string;
-  appearanceId: string;
-  defaultMiniGame: MiniGameId;
-  /** 이 친구가 좋아하는 모양(캐치 때 따라 그린다). 게임을 위해 만든 설정이며 원작 설정이 아니다 */
-  traceShape: ShapeId;
-}
-
-export const ROSTER_ROWS: RosterRow[] = [
-  { id: 'hachuping', nameKo: '하츄핑', worldId: 'w1', appearanceId: 'hachuping-s7', defaultMiniGame: 'gift', traceShape: 'heart' },
-  { id: 'limeping', nameKo: '라임핑', worldId: 'w1', appearanceId: 'limeping-main', defaultMiniGame: 'gift', traceShape: 'leaf' },
-  { id: 'lemonping', nameKo: '레몬핑', worldId: 'w1', appearanceId: 'lemonping-main', defaultMiniGame: 'bubbles', traceShape: 'sun' },
-  { id: 'cherryping', nameKo: '체리핑', worldId: 'w1', appearanceId: 'cherryping-main', defaultMiniGame: 'bloom', traceShape: 'apple' },
-  { id: 'museping', nameKo: '뮤즈핑', worldId: 'w1', appearanceId: 'museping-main', defaultMiniGame: 'echo', traceShape: 'star' },
-  { id: 'divaping', nameKo: '디바핑', worldId: 'w1', appearanceId: 'divaping-main', defaultMiniGame: 'echo', traceShape: 'moon' },
-  { id: 'nangnangping', nameKo: '낭낭핑', worldId: 'w1', appearanceId: 'nangnangping-main', defaultMiniGame: 'gift', traceShape: 'cloud' },
-  { id: 'nyanyangping', nameKo: '냐냥핑', worldId: 'w1', appearanceId: 'nyanyangping-main', defaultMiniGame: 'echo', traceShape: 'house' },
-  { id: 'ppabamping', nameKo: '빠밤핑', worldId: 'w1', appearanceId: 'ppabamping-main', defaultMiniGame: 'bubbles', traceShape: 'cupcake' },
-  { id: 'sigoreuping', nameKo: '시고르핑', worldId: 'w1', appearanceId: 'sigoreuping-main', defaultMiniGame: 'gift', traceShape: 'heart' },
-  { id: 'ariaping', nameKo: '아리아핑', worldId: 'w1', appearanceId: 'ariaping-main', defaultMiniGame: 'echo', traceShape: 'balloon' },
-  { id: 'aseoping', nameKo: '아서핑', worldId: 'w1', appearanceId: 'aseoping-main', defaultMiniGame: 'bloom', traceShape: 'crown' },
-  { id: 'angangping', nameKo: '앙앙핑', worldId: 'w1', appearanceId: 'angangping-main', defaultMiniGame: 'bubbles', traceShape: 'fish' },
-  { id: 'ingingping', nameKo: '잉잉핑', worldId: 'w1', appearanceId: 'ingingping-main', defaultMiniGame: 'gift', traceShape: 'umbrella' },
-  { id: 'kodiping', nameKo: '코디핑', worldId: 'w1', appearanceId: 'kodiping-main', defaultMiniGame: 'bloom', traceShape: 'flower' },
-  { id: 'takaping', nameKo: '타카핑', worldId: 'w1', appearanceId: 'takaping-main', defaultMiniGame: 'bubbles', traceShape: 'gem' },
-  { id: 'tikiping', nameKo: '티키핑', worldId: 'w1', appearanceId: 'tikiping-main', defaultMiniGame: 'echo', traceShape: 'star' },
-  { id: 'pangpangping', nameKo: '팡팡핑', worldId: 'w1', appearanceId: 'pangpangping-main', defaultMiniGame: 'bubbles', traceShape: 'drop' },
-  { id: 'poljjakping', nameKo: '폴짝핑', worldId: 'w1', appearanceId: 'poljjakping-main', defaultMiniGame: 'bloom', traceShape: 'flower' },
-];
+/**
+ * 옛 흐름(부탁 놀이·모양 그리기)이 쓰는 값. 새 캐치 방식에서는 쓰이지 않지만 코드가 남아 있어 채워 둔다.
+ * 기존 19마리는 예전에 정한 값을 그대로 두고(저장 호환이 아니라 옛 테스트·동작 보존), 나머지는 id에서 결정적으로 정한다.
+ */
+const LEGACY_PLAY: Record<string, { game: MiniGameId; shape: ShapeId }> = {
+  hachuping: { game: 'gift', shape: 'heart' },
+  limeping: { game: 'gift', shape: 'leaf' },
+  lemonping: { game: 'bubbles', shape: 'sun' },
+  cherryping: { game: 'bloom', shape: 'apple' },
+  museping: { game: 'echo', shape: 'star' },
+  divaping: { game: 'echo', shape: 'moon' },
+  nangnangping: { game: 'gift', shape: 'cloud' },
+  nyanyangping: { game: 'echo', shape: 'house' },
+  ppabamping: { game: 'bubbles', shape: 'cupcake' },
+  sigoreuping: { game: 'gift', shape: 'heart' },
+  ariaping: { game: 'echo', shape: 'balloon' },
+  aseoping: { game: 'bloom', shape: 'crown' },
+  angangping: { game: 'bubbles', shape: 'fish' },
+  ingingping: { game: 'gift', shape: 'umbrella' },
+  kodiping: { game: 'bloom', shape: 'flower' },
+  takaping: { game: 'bubbles', shape: 'gem' },
+  tikiping: { game: 'echo', shape: 'star' },
+  pangpangping: { game: 'bubbles', shape: 'drop' },
+  poljjakping: { game: 'bloom', shape: 'flower' },
+};
+const GAMES: MiniGameId[] = ['gift', 'bubbles', 'bloom', 'echo'];
+const hash = (s: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+const playOf = (id: string): { game: MiniGameId; shape: ShapeId } =>
+  LEGACY_PLAY[id] ?? { game: GAMES[hash(id) % GAMES.length]!, shape: SHAPE_IDS[hash(`${id}:shape`) % SHAPE_IDS.length]! };
 
 export function buildCharacters(storyGamesOf: (characterId: string) => MiniGameId[]): CharacterDef[] {
-  return ROSTER_ROWS.map((r) => ({
-    id: r.id,
-    nameKo: r.nameKo,
-    worldId: r.worldId,
-    primaryAppearanceId: r.appearanceId,
-    appearanceIds: [r.appearanceId],
-    defaultMiniGame: r.defaultMiniGame,
-    allowedMiniGames: deriveAllowedMiniGames(r.defaultMiniGame, storyGamesOf(r.id)),
-    requestShapes: ['heart', 'star', 'flower'],
-    traceShape: r.traceShape,
-    nameCueId: `name-${r.id}`,
-    contentProvenance: 'game-authored',
-  }));
+  return ROSTER_DATA.map((r) => {
+    const play = playOf(r.id);
+    return {
+      id: r.id,
+      nameKo: r.nameKo,
+      worldId: 'w1',
+      seasonId: r.seasonId,
+      grade: r.grade as SourceGrade,
+      kind: r.kind,
+      primaryAppearanceId: r.primaryAppearanceId,
+      appearanceIds: r.appearances.map((a) => a.id),
+      defaultMiniGame: play.game,
+      allowedMiniGames: deriveAllowedMiniGames(play.game, storyGamesOf(r.id)),
+      requestShapes: ['heart', 'star', 'flower'],
+      traceShape: play.shape,
+      nameCueId: `name-${r.id}`,
+      contentProvenance: 'game-authored',
+    };
+  });
 }

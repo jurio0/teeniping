@@ -6,14 +6,15 @@
   "scripts": {
     "assets:build": "tsx scripts/build-assets.ts",
     "content:validate": "tsx scripts/validate-content.ts",
-    "predev": "npm run assets:build && npm run content:validate",
+    "predev": "npm run roster:gen && npm run assets:build && npm run content:validate",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "prebuild": "npm run assets:build && npm run content:validate",
+    "prebuild": "npm run roster:gen && npm run assets:build && npm run content:validate",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "roster:gen": "tsx scripts/gen-roster.ts"
   },
   "dependencies": {
     "idb": "^8.0.4",

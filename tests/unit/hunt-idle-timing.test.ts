@@ -4,6 +4,7 @@ import { createAudioService } from '../../src/audio/AudioService';
 import { GameController } from '../../src/app/GameController';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { fakeCamera, makeFakeAR } from '../helpers/fakeAR';
+import { rigRun } from '../helpers/rigRun';
 
 const content = getContent();
 
@@ -11,10 +12,12 @@ const content = getContent();
 async function atRequest() {
   const ar = makeFakeAR();
   let t = 0, id = 0;
-  const c = new GameController({ repo: new MemoryRepository(content), content, audio: createAudioService({}), ar, now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 3, // 이 시드에서는 첫 친구의 부탁이 gift다(시범 1.5초 + 30초 무입력 계산의 전제)
+  const c = new GameController({ repo: new MemoryRepository(content), content, audio: createAudioService({}), ar, now: () => (t += 10), newId: () => `r${++id}`, newSeed: () => 1,
     claimWriter: async () => true });
   await c.boot();
   await c.startHuntRound(document.createElement('div'));
+  // 첫 친구의 부탁이 gift(시범 1.5초 + 30초 무입력 계산의 전제)가 되도록 판의 친구를 직접 정한다
+  await rigRun(c, ['sigoreuping', 'takaping', 'limeping', 'museping', 'hachuping'], ['gift']);
   for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; c.hideHere(); }
   c.beginSeeking();
   ar.camera = fakeCamera([0, 0, -1]);

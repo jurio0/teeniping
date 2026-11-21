@@ -1,16 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { CHARACTERS, COLLECTION_IDS, deriveAllowedMiniGames, EPISODES, DECORATIONS, WORLDS, ROSTER_SOURCES, getContent } from '../../src/content';
+import { CHARACTERS, COLLECTION_IDS, deriveAllowedMiniGames, EPISODES, DECORATIONS, WORLDS, ROSTER_SOURCES, SEASON_IDS, getContent } from '../../src/content';
+import { LEGACY_APPEARANCE_IDS, LEGACY_IDS } from '../../src/content/legacyIds';
 import { checkContent } from '../../src/content/checks';
 import { GAME_CONFIG } from '../../src/core/config';
 import { SHAPE_IDS } from '../../src/core/minigames/shapes';
 
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-const SEASON7_IDS = [
-  'hachuping', 'limeping', 'lemonping', 'cherryping', 'museping', 'divaping',
-  'nangnangping', 'nyanyangping', 'ppabamping', 'sigoreuping', 'ariaping', 'aseoping',
-  'angangping', 'ingingping', 'kodiping', 'takaping', 'tikiping', 'pangpangping', 'poljjakping',
-];
 
 const TRACE_SHAPES: Record<string, string> = {
   hachuping: 'heart', limeping: 'leaf', lemonping: 'sun', cherryping: 'apple', museping: 'star', divaping: 'moon',
@@ -18,16 +13,12 @@ const TRACE_SHAPES: Record<string, string> = {
   angangping: 'fish', ingingping: 'umbrella', kodiping: 'flower', takaping: 'gem', tikiping: 'star', pangpangping: 'drop', poljjakping: 'flower',
 };
 
-describe('친구별 따라 그릴 모양', () => {
-  test('19마리의 모양이 표와 같다', () => {
-    for (const c of CHARACTERS) expect(c.traceShape, c.id).toBe(TRACE_SHAPES[c.id]);
-    expect(CHARACTERS).toHaveLength(Object.keys(TRACE_SHAPES).length);
+describe('옛 흐름용 모양(traceShape): 새 캐치에서는 쓰이지 않지만 값은 유효하다', () => {
+  test('기존 19마리의 모양은 예전에 정한 표 그대로다 (옛 코드·테스트 동작 보존)', () => {
+    for (const [id, shape] of Object.entries(TRACE_SHAPES)) expect(CHARACTERS.find((c) => c.id === id)!.traceShape, id).toBe(shape);
   });
-  test('16종 모양이 모두 최소 한 친구에게 쓰이고, 어느 모양도 3마리 이상이 쓰지 않는다', () => {
-    const count = new Map<string, number>();
-    for (const c of CHARACTERS) count.set(c.traceShape, (count.get(c.traceShape) ?? 0) + 1);
-    expect([...count.keys()].sort()).toEqual([...SHAPE_IDS].sort());
-    for (const [shape, n] of count) expect(n, shape).toBeLessThanOrEqual(2);
+  test('모든 캐릭터의 모양은 알려진 16종 중 하나다', () => {
+    for (const c of CHARACTERS) expect(SHAPE_IDS as readonly string[], c.id).toContain(c.traceShape);
   });
   test('checkContent는 모양이 없거나 모르는 모양인 친구를 잡는다', () => {
     const c = getContent();
@@ -36,36 +27,68 @@ describe('친구별 따라 그릴 모양', () => {
     const bad = { ...c, characters: c.characters.map((ch) => (ch.id === 'limeping' ? { ...ch, traceShape: 'nope' as never } : ch)) };
     expect(checkContent(bad).join('\n')).toMatch(/limeping.*trace/i);
   });
-  test('checkContent는 한 모양을 3마리가 쓰거나 쓰이지 않는 모양이 있으면 잡는다', () => {
+});
+
+describe('전 시즌 콘텐츠', () => {
+  test('캐릭터는 전 시즌 약 175종이고 id가 유일하다', () => {
+    expect(CHARACTERS.length).toBeGreaterThan(150);
+    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(CHARACTERS.length);
+  });
+  test('모든 시즌 id가 쓰이고 시즌별 합이 전체다', () => {
+    const per = new Map<string, number>();
+    for (const c of CHARACTERS) per.set(c.seasonId, (per.get(c.seasonId) ?? 0) + 1);
+    for (const sid of SEASON_IDS) expect(per.get(sid), sid).toBeGreaterThan(0);
+    expect([...per.values()].reduce((a, b) => a + b, 0)).toBe(CHARACTERS.length);
+  });
+  test('기존 19개는 id와 대표 모습이 그대로다 (저장 호환)', () => {
+    for (const [name, id] of Object.entries(LEGACY_IDS)) {
+      const c = CHARACTERS.find((x) => x.id === id)!;
+      expect(c, id).toBeDefined();
+      expect(c.nameKo).toBe(name);
+      expect(c.primaryAppearanceId).toBe(LEGACY_APPEARANCE_IDS[id]);
+    }
+  });
+  test('checkContent는 기존 19개가 사라지거나 대표 모습이 바뀐 콘텐츠를 잡는다', () => {
     const c = getContent();
-    const three = { ...c, characters: c.characters.map((ch) => (['limeping', 'lemonping', 'cherryping'].includes(ch.id) ? { ...ch, traceShape: 'leaf' as const } : ch)) };
-    expect(checkContent(three).join('\n')).toMatch(/leaf/);
+    const gone = { ...c, characters: c.characters.filter((ch) => ch.id !== 'limeping') };
+    expect(checkContent(gone).join('\n')).toMatch(/legacy character limeping/);
+    const changed = { ...c, characters: c.characters.map((ch) => (ch.id === 'hachuping' ? { ...ch, primaryAppearanceId: 'hachuping-s1', appearanceIds: ['hachuping-s1'] } : ch)) };
+    expect(checkContent(changed).join('\n')).toMatch(/hachuping.*primary appearance/);
+  });
+  test('checkContent는 모르는 시즌·등급·종류를 잡는다', () => {
+    const c = getContent();
+    const bad = { ...c, characters: c.characters.map((ch) => (ch.id === 'limeping' ? { ...ch, seasonId: 's9' as never, grade: '??' as never, kind: 'x' as never } : ch)) };
+    const msg = checkContent(bad).join('\n');
+    expect(msg).toMatch(/limeping.*season/);
+    expect(msg).toMatch(/limeping.*grade/);
+    expect(msg).toMatch(/limeping.*kind/);
+  });
+  test('쌍둥이 카드 캐릭터는 kind가 twin이다', () => {
+    expect(CHARACTERS.filter((c) => c.kind === 'twin')).toHaveLength(3);
+  });
+  test('7기에는 뮤즈핑·디바핑을 포함한 7기 친구들이 있다', () => {
+    const s7 = CHARACTERS.filter((c) => c.seasonId === 's7').map((c) => c.id);
+    expect(s7).toEqual(expect.arrayContaining(['museping', 'divaping', 'limeping', 'lemonping']));
+  });
+  test('여러 시즌의 모습을 가진 캐릭터가 있다 (하츄핑 7장)', () => {
+    expect(CHARACTERS.find((c) => c.id === 'hachuping')!.appearanceIds.length).toBeGreaterThanOrEqual(5);
+  });
+  test('도감 순서는 시즌 → 이름 가나다다', () => {
+    const order = [...COLLECTION_IDS];
+    expect(order).toEqual(CHARACTERS.map((c) => c.id));
+    const seasonIdx = (id: string) => SEASON_IDS.indexOf(CHARACTERS.find((c) => c.id === id)!.seasonId);
+    for (let i = 1; i < order.length; i++) expect(seasonIdx(order[i]!)).toBeGreaterThanOrEqual(seasonIdx(order[i - 1]!));
   });
 });
 
-describe('7기 콘텐츠', () => {
+describe('콘텐츠 (이야기 모험·장식)', () => {
   const w1 = EPISODES.filter((e) => e.worldId === 'w1').sort((a, b) => a.order - b.order);
 
-  test('도감은 7기 19마리이고 순서가 고정이다', () => {
-    expect(CHARACTERS.map((c) => c.id)).toEqual(SEASON7_IDS);
-    expect([...COLLECTION_IDS]).toEqual(SEASON7_IDS);
-    expect(new Set(CHARACTERS.map((c) => c.id)).size).toBe(19);
-  });
-
-  test('옛 1기 친구는 더 이상 없다', () => {
-    for (const old of ['chachaping', 'baroping', 'lalaping', 'bukkeuping', 'kikiping'])
-      expect(CHARACTERS.some((c) => c.id === old)).toBe(false);
-  });
-
-  test('모든 그림은 7기 폴더에서 온다', () => {
-    expect(ROSTER_SOURCES).toHaveLength(19);
-    for (const r of ROSTER_SOURCES) expect(r.sourcePath).toMatch(/^characters\/07_7기_스테이지\//);
-    expect(ROSTER_SOURCES.find((r) => r.characterId === 'hachuping')!.appearanceId).toBe('hachuping-s7');
-    expect(ROSTER_SOURCES.find((r) => r.characterId === 'hachuping')!.sourcePath).toMatch(/하츄핑_07\.webp$/);
-  });
-
-  test('뮤즈핑·디바핑을 포함한다', () => {
-    expect(CHARACTERS.map((c) => c.id)).toEqual(expect.arrayContaining(['museping', 'divaping']));
+  test('모든 모습 id는 kebab-case이고 유일하다', () => {
+    const ids = ROSTER_SOURCES.map((r) => r.appearanceId);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(KEBAB);
+    expect(ROSTER_SOURCES.find((r) => r.characterId === 'hachuping' && r.appearanceId === 'hachuping-s7')!.sourcePath).toMatch(/하츄핑_07\.webp$/);
   });
 
   test('이야기 모험은 3개, 각 슬롯 3개 (옛 저장 복구용으로 남긴다)', () => {

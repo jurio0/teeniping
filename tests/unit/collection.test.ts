@@ -15,10 +15,11 @@ const withFriends = (ids: string[]): SaveV1 => {
 };
 
 describe('collectionProgress', () => {
-  test('빈 저장은 0/19, 모두 못 만남', () => {
+  test('빈 저장은 0/전체, 모두 못 만남', () => {
     const p = collectionProgress(content, createDefaultSave('T', content));
-    expect(p).toMatchObject({ total: 19, met: 0 });
-    expect(p.entries).toHaveLength(19);
+    expect(p).toMatchObject({ total: content.characters.length, met: 0 });
+    expect(p.total).toBeGreaterThan(150);
+    expect(p.entries).toHaveLength(content.characters.length);
     expect(p.entries.every((e) => !e.met)).toBe(true);
   });
   test('친구 2마리를 저장하면 met=2이고 해당 칸만 true', () => {

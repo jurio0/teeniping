@@ -1,5 +1,7 @@
 import type { GameContent } from '../core/types';
 import { SHAPE_IDS } from '../core/minigames/shapes';
+import { SEASON_IDS } from './roster';
+import { LEGACY_APPEARANCE_IDS, LEGACY_IDS } from './legacyIds';
 
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -43,13 +45,26 @@ export function checkContent(c: GameContent, knownCues?: ReadonlySet<string>): s
     if (knownCues && !knownCues.has(e.introCueId)) errs.push(`episode ${e.id}: missing cue ${e.introCueId}`);
   }
 
-  const shapeUse = new Map<string, number>();
+  // 캐릭터 공통 불변식: 알려진 옛 모양, 시즌, 등급, 종류. (옛 규칙 "16종이 모두 쓰이고 모양당 2마리 이하"는 175종에서 의미가 없어 없앴다)
+  const seasons = new Set<string>(SEASON_IDS);
+  const grades = new Set(['일반', '로열', '레전드', '기타·미분류']);
   for (const ch of c.characters) {
     if (!(SHAPE_IDS as readonly string[]).includes(ch.traceShape as string)) errs.push(`character ${ch.id}: unknown trace shape ${String(ch.traceShape)}`);
-    else shapeUse.set(ch.traceShape, (shapeUse.get(ch.traceShape) ?? 0) + 1);
+    if (!seasons.has(ch.seasonId as string)) errs.push(`character ${ch.id}: unknown season ${String(ch.seasonId)}`);
+    if (!grades.has(ch.grade as string)) errs.push(`character ${ch.id}: unknown grade ${String(ch.grade)}`);
+    if (ch.kind !== 'single' && ch.kind !== 'twin') errs.push(`character ${ch.id}: unknown kind ${String(ch.kind)}`);
   }
-  for (const [shape, n] of shapeUse) if (n > 2) errs.push(`trace shape ${shape} is used by ${n} characters (max 2)`);
-  for (const id of SHAPE_IDS) if (!shapeUse.has(id)) errs.push(`trace shape ${id} is not used by any character`);
+  // 기존 19개는 id와 대표 모습이 그대로여야 한다 (바뀌면 옛 저장의 친구가 사라진다)
+  for (const [name, id] of Object.entries(LEGACY_IDS)) {
+    const ch = chars.get(id);
+    if (!ch) {
+      errs.push(`legacy character ${id} (${name}) is missing`);
+      continue;
+    }
+    if (ch.nameKo !== name) errs.push(`legacy character ${id}: name changed to ${ch.nameKo}`);
+    if (ch.primaryAppearanceId !== LEGACY_APPEARANCE_IDS[id]) errs.push(`legacy character ${id}: primary appearance changed to ${ch.primaryAppearanceId}`);
+  }
+  if (new Set(c.characters.map((x) => x.id)).size !== c.characters.length) errs.push('duplicate character id');
 
   for (const ch of c.characters) {
     if (!worlds.has(ch.worldId)) errs.push(`character ${ch.id}: unknown world ${ch.worldId}`);

@@ -62,6 +62,13 @@ async function problems(page: Page): Promise<string[]> {
     // 격자 칸 안의 내용이 칸 밖으로 넘치거나, 이웃 칸과 겹치는가 (사각 사진 카드가 작은 칸에서 깨지는 문제)
     for (const cell of document.querySelectorAll('.slot, .hunt-slot, .dex-cell')) {
       const c = rect(cell);
+      if (c.width === 0 || c.height === 0) continue;
+      // 스크롤 컨테이너(도감 그리드 등) 안에서 지금 보이는 영역 밖에 있는 칸은 아직 안 보일 뿐이다. 보이는 칸만 검사한다
+      const scroller = cell.closest('.dex-grid, .screen') as HTMLElement | null;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 1) {
+        const s = scroller.getBoundingClientRect();
+        if (c.bottom < s.top || c.top > s.bottom) continue;
+      }
       for (const inner of cell.querySelectorAll('.magic-card, img')) {
         const r = rect(inner);
         if (r.width === 0) continue;

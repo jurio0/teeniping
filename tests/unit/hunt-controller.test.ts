@@ -6,6 +6,7 @@ import { createHeartDraw } from '../../src/core/minigames/heartDraw';
 import type { ShapeId } from '../../src/core/minigames/shapes';
 import { MemoryRepository } from '../../src/storage/memoryRepository';
 import { fakeCamera, makeFakeAR, type FakeAR } from '../helpers/fakeAR';
+import { rigRun } from '../helpers/rigRun';
 import type { V3 } from '../../src/core/hunt/types';
 
 const content = getContent();
@@ -666,12 +667,16 @@ describe('이전된 안전 규칙: 일시정지·입력·휴식 (사냥 놀이 �
     expect(Object.keys(c.getState().save.friends)).toHaveLength(0);
   });
 
-  // 첫 친구의 부탁이 gift(시범 1.5초가 있는 놀이)가 되도록 첫 판 시드를 고정한다 (시드 3 → sigoreuping:gift)
-  const GIFT_FIRST: Partial<ControllerDeps> = { newSeed: () => 3 };
+  // 첫 친구의 부탁이 gift(시범 1.5초가 있는 놀이)가 되도록 판의 친구를 직접 정한다 (시드에 기대지 않는다)
+  const startWithGiftFirst = async () => {
+    const m = await mk();
+    await m.c.startHuntRound(root());
+    await rigRun(m.c, ['sigoreuping', 'takaping', 'limeping', 'museping', 'hachuping'], ['gift']);
+    return m;
+  };
 
   test('시범 시간은 30초 무입력에 포함되지 않는다 (시범만 보고 있어도 정지하지 않는다)', async () => {
-    const m = await mk(makeFakeAR(), new MemoryRepository(content), GIFT_FIRST);
-    await m.c.startHuntRound(root());
+    const m = await startWithGiftFirst();
     await hideAll(m.c, m.ar);
     m.c.beginSeeking();
     stand(m.ar, [0, 0, -1]);
@@ -683,8 +688,7 @@ describe('이전된 안전 규칙: 일시정지·입력·휴식 (사냥 놀이 �
   });
 
   test('시범이 끝난 뒤 30초 무입력이면 PAUSED(inactive)이고 자동 캐치/보상은 없다', async () => {
-    const m = await mk(makeFakeAR(), new MemoryRepository(content), GIFT_FIRST);
-    await m.c.startHuntRound(root());
+    const m = await startWithGiftFirst();
     await hideAll(m.c, m.ar);
     m.c.beginSeeking();
     stand(m.ar, [0, 0, -1]);
@@ -845,7 +849,7 @@ describe('도감: 새 판은 못 만난 친구부터 (컨트롤러 연결)', () 
     await c.finishHunt();
     return ids;
   }
-  test('1판에서 만난 5마리는 2판·3판·4판에서 다시 나오지 않는다 (4판이면 19마리를 모두 만난다)', async () => {
+  test('1판에서 만난 5마리는 이어지는 판들에서 다시 나오지 않는다 (못 만난 친구가 5마리 넘게 남아 있는 동안)', async () => {
     const { c, ar } = await mk();
     const seen = new Set<string>();
     for (let round = 0; round < 3; round++) {
@@ -860,8 +864,8 @@ describe('도감: 새 판은 못 만난 친구부터 (컨트롤러 연결)', () 
       if (c.getState().app.phase === 'GARDEN') c.goHome();
     }
     expect(seen.size).toBe(15);
+    // 175종이라 4판째에도 못 만난 친구가 충분하다: 4판째도 전부 새 친구다
     const fourth = await playRound(c, ar);
-    for (const id of content.characters.map((x) => x.id).filter((x) => !seen.has(x))) expect(fourth).toContain(id);
-    expect(fourth.filter((x) => seen.has(x))).toHaveLength(1);
+    expect(fourth.filter((x) => seen.has(x))).toHaveLength(0);
   });
 });

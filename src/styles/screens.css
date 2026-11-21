@@ -255,12 +255,12 @@
 /* 도감: 4열 그리드. 칸은 폰 폭에서 줄어도 64px 이상 */
 .collection-screen { gap: 10px; }
 .dex-grid { display: grid; grid-template-columns: repeat(4, minmax(64px, 1fr)); gap: 8px; justify-items: stretch; align-content: start; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px; }
-.dex-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-height: 92px; padding: 6px 2px; border-radius: 16px; background: rgba(255, 255, 255, 0.85); box-shadow: var(--shadow-toy); overflow: hidden; }
+.dex-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-height: 104px; padding: 6px 2px; border-radius: 16px; background: rgba(255, 255, 255, 0.85); box-shadow: var(--shadow-toy); overflow: hidden; }
 .dex-cell img { max-width: 100%; max-height: 64px; object-fit: contain; }
 .dex-name { font-size: 13px; font-weight: 800; line-height: 1.1; text-align: center; word-break: keep-all; }
 .dex-cell.silhouette { background: rgba(220, 210, 240, 0.55); }
 .dex-cell.silhouette .dex-name { font-size: 22px; color: var(--pink-deep, #c2528a); }
-.dex-shadow { display: grid; place-items: center; height: 64px; }
+.dex-shadow { display: grid; place-items: center; height: 64px; flex: none; }
 /* 못 만난 친구는 윤곽만: 밝기를 0으로 눌러 그림의 색이 새지 않게 한다 */
 .dex-cell.silhouette .dex-shadow img { filter: brightness(0) opacity(0.35); }
 .collection-complete { background: var(--yellow); border-radius: 16px; padding: 10px 14px; }
