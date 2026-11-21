@@ -63,7 +63,8 @@
 .garden-stage { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; border-radius: var(--radius-card); background: linear-gradient(var(--mint), #e9f7ef); }
 .slot { min-height: var(--touch-min); min-width: var(--touch-min); border-radius: 18px; border: 3px dashed rgba(73, 53, 79, 0.25); background: rgba(255, 255, 255, 0.5); display: grid; place-items: center; font-weight: 700; cursor: pointer; padding: 4px; }
 .slot[data-target='true'] { border-style: solid; border-color: var(--pink-deep); background: var(--yellow); animation: glow 1.2s ease-in-out infinite; }
-.slot img { max-height: 84px; width: auto; }
+/* 가로로 넓은 캐릭터(쌍둥이 등)가 좁은 칸을 넘치지 않게: 폭이 칸을 넘으면 비율을 유지한 채 줄어든다 */
+.slot img { max-height: 84px; max-width: 100%; width: auto; object-fit: contain; }
 @keyframes glow { 50% { box-shadow: 0 0 0 6px rgba(245, 138, 181, 0.45); } }
 .friend-bounce { animation: bounce 0.5s ease; }
 @keyframes bounce { 40% { transform: translateY(-10px) rotate(-3deg); } }
@@ -294,6 +295,7 @@
 .garden-preview .magic-card img { max-height: 90px; object-fit: cover; }
 .garden-preview .magic-card-name { font-size: 16px; white-space: nowrap; }
 .slot .magic-card-name, .dex-name { white-space: nowrap; }
+.dex-cell.twin .dex-name { white-space: normal; }
 
 /* ───── 연출 (규칙 없음. 움직임 줄이기가 켜지면 클래스를 붙이지 않거나 렌더하지 않는다) ───── */
 .pop-in { animation: pop-in 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
@@ -381,3 +383,49 @@
 .season-stamp .season-stamp-heart { width: 22px; height: 22px; color: #f58ab5; }
 .season-stamp.animate { animation: stamp-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 @keyframes stamp-pop { from { opacity: 0; transform: translateX(-50%) rotate(-14deg) scale(1.8); } to { opacity: 1; transform: translateX(-50%) rotate(-4deg) scale(1); } }
+
+/* ───── 도감 v2: 시즌 탭 · 등급 테두리 · 상세 시트 ───── */
+.season-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; flex: none; scrollbar-width: none; }
+.season-tabs::-webkit-scrollbar { display: none; }
+.season-tab { flex: none; min-width: 72px; min-height: var(--touch-min); display: grid; place-items: center; gap: 0; padding: 4px 10px; border-radius: 18px; border: 3px solid transparent; background: var(--hud); box-shadow: var(--shadow-toy); font-family: var(--font); color: var(--ink); cursor: pointer; }
+.season-tab-name { font-size: 16px; font-weight: 800; white-space: nowrap; }
+.season-tab-count { display: flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 800; color: #7a6a8a; }
+.season-tab.selected { border-color: var(--pink-deep); background: #fff0f6; }
+.season-tab.complete .season-tab-count { color: #b8860b; }
+.season-star { width: 16px; height: 16px; color: #f6c85a; }
+.season-banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 18px; background: #fff7d8; border: 3px solid #e8a82e; color: #8a4b12; font-weight: 800; flex: none; }
+.season-banner .season-banner-star { width: 26px; height: 26px; color: #f6c85a; flex: none; }
+.season-banner .season-banner-text { flex: 1; font-size: 16px; line-height: 1.2; word-break: keep-all; }
+.season-banner .jewelstar-phone { flex: none; filter: none; }
+.season-banner.animate { animation: banner-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes banner-pop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 칸이 많은 탭은 보이는 행만 그린다: 스크롤하는 요소는 하나(.dex-scroll), 전체 높이는 .dex-sizer가 정한다 */
+.dex-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dex-sizer { position: relative; width: 100%; }
+.dex-sizer .dex-grid { position: absolute; left: 0; right: 0; top: 0; overflow: visible; flex: none; min-height: 0; padding-bottom: 0; grid-auto-rows: 112px; }
+.dex-cell { height: 112px; min-height: 112px; border: 3px solid transparent; font-family: var(--font); color: var(--ink); cursor: pointer; padding: 4px 2px; }
+.dex-cell.grade-common { border-color: #ffffff; }
+.dex-cell.grade-royal { border-color: #e8b53a; background: #fffaf0; }
+.dex-cell.grade-legend { border: 3px solid transparent; background: linear-gradient(#fff, #fff) padding-box, conic-gradient(#ff8fb0, #ffd36b, #8fe3b4, #86c9ff, #c3a2ff, #ff8fb0) border-box; }
+.dex-cell.grade-etc { border-color: #b9a2f0; background: #f6f1ff; }
+/* 쌍둥이 이름(노라핑&노리핑)은 길어서 한 줄에 안 들어간다: 글자를 줄이고 &에서 두 줄로 나눈다 */
+.dex-cell.twin .dex-name { white-space: normal; font-size: 12px; line-height: 1.05; }
+.dex-cell.twin img, .dex-cell.twin .photo-card { max-width: 100%; }
+
+.dex-sheet-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(60, 40, 80, 0.45); }
+.dex-sheet { width: min(100%, 340px); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px 16px; border-radius: 28px; border: 5px solid #fff; background: #fffdf8; box-shadow: 0 10px 0 rgba(109, 70, 95, 0.22); }
+.dex-sheet.grade-royal { border-color: #e8b53a; }
+.dex-sheet.grade-legend { border: 5px solid transparent; background: linear-gradient(#fffdf8, #fffdf8) padding-box, conic-gradient(#ff8fb0, #ffd36b, #8fe3b4, #86c9ff, #c3a2ff, #ff8fb0) border-box; }
+.dex-sheet.grade-etc { border-color: #b9a2f0; }
+.dex-sheet.silhouette { background: #efeaf8; }
+.dex-sheet-art { display: grid; place-items: center; min-height: 120px; }
+.dex-sheet-name { margin: 0; font-size: 28px; font-weight: 900; }
+.dex-sheet-meta, .dex-sheet-date { margin: 0; font-size: 16px; font-weight: 700; color: #6d5a80; }
+.dex-sheet-unknown { margin: 8px 0; font-size: 22px; font-weight: 800; color: var(--pink-deep); }
+.dex-sheet-forms-count { margin: 4px 0 2px; font-size: 16px; font-weight: 800; text-align: center; }
+.dex-form-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.dex-form { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px; background: #fff; border: 2px solid #eadff5; overflow: hidden; }
+.dex-form img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.dex-form.silhouette { background: #e7e0f2; }
+.dex-sheet-close { margin-top: 8px; min-width: 160px; }

@@ -141,7 +141,9 @@ test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실
     await page.click('[data-testid="open-collection"]');
     await page.waitForSelector('[data-testid="collection"]');
     await expect(page.locator('[data-testid="collection-count"]')).toHaveText(/^5\/\d+$/);
-    await expect(page.locator('[data-testid^="dex-"][data-met="true"]')).toHaveCount(5);
+    // 도감은 시즌 탭마다 따로 그린다: 탭 배지(N/M)의 N을 모두 더하면 5다
+    const metTotal = await page.evaluate(() => [...document.querySelectorAll('.season-tab-count')].reduce((a, el) => a + Number(/(\d+)\//.exec(el.textContent ?? '')?.[1] ?? 0), 0));
+    expect(metTotal).toBe(5);
     await page.click('[data-testid="close-collection"]');
     await page.waitForSelector('[data-testid="home"]');
 

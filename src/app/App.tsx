@@ -83,7 +83,7 @@ export function App() {
           ))}
         </div>
       )}
-      {ui.caption && !['HUNT_SEEKING', 'HUNT_ENCOUNTER', 'PAUSED'].includes(phase) && (
+      {ui.caption && !['HUNT_SEEKING', 'HUNT_ENCOUNTER', 'PAUSED', 'COLLECTION', 'PHONE_STYLE'].includes(phase) && (
         <div className="caption" role="status" data-testid="caption">{ui.caption}</div>
       )}
     </div>

@@ -1,5 +1,7 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { getContent } from '../../src/content';
 import { createAudioService } from '../../src/audio/AudioService';
@@ -77,13 +79,24 @@ describe('도감 화면', () => {
     expect(q('[data-testid="open-collection"]')).toBeNull();
   });
 
-  test('친구 3마리면 3/전체이고 해당 3칸만 만난 칸이다', async () => {
+  test('친구 3마리면 3/전체이고, 시즌 탭을 돌며 보면 만난 칸은 정확히 그 3칸뿐이다', async () => {
     await mount(['limeping', 'museping', 'poljjakping']);
     await act(async () => q('[data-testid="open-collection"]')!.click());
     expect(q('[data-testid="collection-count"]')!.textContent).toContain(`3/${content.characters.length}`);
-    const cells = all('[data-testid^="dex-"]');
-    expect(cells).toHaveLength(content.characters.length);
-    expect(cells.filter((c) => c.getAttribute('data-met') === 'true').map((c) => c.getAttribute('data-testid')).sort()).toEqual(['dex-limeping', 'dex-museping', 'dex-poljjakping']);
+    // 칸은 시즌 탭마다 따로 그려진다(많은 칸을 한꺼번에 그리지 않는다). 모든 탭을 돌아 만난 칸을 모은다
+    const metIds: string[] = [];
+    let seen = 0;
+    for (const s of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 'movie1', 'movie2', 'misc']) {
+      await act(async () => q(`[data-testid="season-tab-${s}"]`)!.click());
+      const scroller = q('[data-testid="collection-grid"]')!;
+      Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 100000 }); // 한 번에 다 보이게 크게
+      await act(async () => { scroller.dispatchEvent(new Event('scroll')); await new Promise((r) => setTimeout(r, 40)); });
+      const cells = all('[data-testid^="dex-"]').filter((c) => c.hasAttribute('data-met'));
+      seen += cells.length;
+      metIds.push(...cells.filter((c) => c.getAttribute('data-met') === 'true').map((c) => c.getAttribute('data-testid')!));
+    }
+    expect(seen).toBe(content.characters.length);
+    expect(metIds.sort()).toEqual(['dex-limeping', 'dex-museping', 'dex-poljjakping']);
   });
 
   test('만난 칸은 이름이 보이고, 못 만난 칸은 이름 대신 ?이며 이름이 새지 않는다', async () => {
@@ -124,6 +137,8 @@ describe('도감 화면', () => {
   test('도감 칸은 4열 그리드로 줄 바꿈한다 (칸 너비가 스타일로 정해진다)', async () => {
     await mount(['limeping']);
     await act(async () => q('[data-testid="open-collection"]')!.click());
-    expect(q('[data-testid="collection-grid"]')!.className).toContain('dex-grid');
+    expect(q('[data-testid="collection-grid"] .dex-grid')).not.toBeNull();
+    const css = readFileSync(join(process.cwd(), 'src/styles/screens.css'), 'utf8');
+    expect(css).toMatch(/\.dex-grid\s*\{[^}]*repeat\(4,/);
   });
 });

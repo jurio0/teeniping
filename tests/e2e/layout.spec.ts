@@ -20,6 +20,15 @@ async function problems(page: Page): Promise<string[]> {
       // 스크롤되는 화면(.screen의 overflow-y: auto) 안의 버튼이 세로로 보이는 영역 밖인 것은 스크롤하면 닿으므로 잘림이 아니다. 가로로 넘치는 것만 잘림이다
       const scroller = b.closest('.screen') as HTMLElement | null;
       const scrolls = !!scroller && scroller.scrollHeight > scroller.clientHeight + 1;
+      // 시즌 탭 줄과 도감 칸 목록은 일부러 스크롤된다: 그 안에서 보이는 영역 밖에 있는 것은 아직 안 보일 뿐이다.
+      // 대신 스크롤 영역 자체가 화면 안에 있는지와, 영역 안에서 보이는 것이 잘리지 않는지를 본다
+      const inner = b.closest('.season-tabs, .dex-scroll') as HTMLElement | null;
+      if (inner) {
+        const ir = rect(inner);
+        if (ir.left < -0.5 || ir.right > W + 0.5) out.push(`스크롤 영역이 화면 밖: ${inner.className}`);
+        // 스크롤 영역 안의 항목은 가장자리에서 일부가 가려져 있는 것이 정상이다(스크롤하면 보인다). 영역 자체가 화면 안인지는 위에서 봤다
+        continue;
+      }
       const outX = r.right > W + 0.5 || r.left < -0.5;
       const outY = r.bottom > H + 0.5 || r.top < -0.5;
       if (outX || (outY && !scrolls)) out.push(`화면 밖: ${name(b)}`);
@@ -33,7 +42,20 @@ async function problems(page: Page): Promise<string[]> {
         textRects.push(...range.getClientRects());
       }
       const lines = new Set(textRects.filter((q) => q.width > 0 && q.height > 0 && q.height < 60).map((q) => Math.round(q.top / 6)));
-      if (b.textContent!.trim().length > 0 && b.textContent!.trim().length <= 6 && lines.size > 1) out.push(`글자 꺾임: ${name(b)}`);
+      // 시즌 탭은 이름과 N/M을 일부러 위아래 두 줄로 쌓는다. 그 둘이 각자 한 줄인지는 아래에서 따로 본다
+      if (!b.classList.contains('season-tab') && b.textContent!.trim().length > 0 && b.textContent!.trim().length <= 6 && lines.size > 1) out.push(`글자 꺾임: ${name(b)}`);
+    }
+    // 시즌 탭: 이름과 N/M이 각각 한 줄이고, 탭 안에 들어 있다
+    for (const t of document.querySelectorAll('.season-tab')) {
+      for (const part of t.querySelectorAll('.season-tab-name, .season-tab-count')) {
+        const rs = [...(() => { const r = document.createRange(); r.selectNodeContents(part); return r.getClientRects(); })()].filter((q) => q.width > 0 && q.height > 0);
+        if (new Set(rs.map((q) => Math.round(q.top / 4))).size > 1) out.push(`탭 글자 꺾임: ${name(part)}`);
+      }
+      const tr = rect(t);
+      for (const part of t.querySelectorAll('.season-tab-name, .season-tab-count')) {
+        const pr = rect(part);
+        if (pr.left < tr.left - 1 || pr.right > tr.right + 1) out.push(`탭 글자가 탭 밖으로 나감: ${name(t)}`);
+      }
     }
     // 쥬얼스타폰: 화면 안에 통째로 있고, 버튼이 폰을 가리지 않으며, 종을 누르는 영역은 64px 이상이다
     // 규칙은 놀이 화면 아래의 폰(.phone-dock)에만 적용한다. 폰 꾸미기 화면의 미리보기는 누르지 않는 그림이다
@@ -255,6 +277,80 @@ test.skip('16종 모양 모두에서 그리기 화면이 잘리거나 겹치지 
     // 다음 모양은 setFirstFriend가 판을 처음 상태(모두 못 찾음, 친구 기록 비움)로 되돌려 시작한다
   }
   expect(seen).toEqual({});
+});
+
+test('도감: 시즌 탭·완성 띠·상세 시트가 잘리거나 겹치지 않고 누르는 곳은 64px 이상이다', async ({ page }) => {
+  await freshStart(page);
+  await page.evaluate(async () => {
+    const d = (window as any).__tp.controller.d;
+    const chars = d.content.characters as { id: string; seasonId: string; grade: string; kind: string }[];
+    const ids = [...chars.filter((c) => c.seasonId === 's1').slice(0, 20), ...chars.filter((c) => c.seasonId === 'movie1'), ...chars.filter((c) => c.grade === '레전드'), ...chars.filter((c) => c.kind === 'twin')].map((c) => c.id);
+    await (window as any).__tp.seedFriends([...new Set(ids)]);
+  });
+  await page.goto('/?fakear=1');
+  await page.waitForSelector('[data-testid="home"]');
+  await page.click('[data-testid="open-collection"]');
+  await page.waitForSelector('[data-testid="collection"]');
+  const seen: Record<string, string[]> = {};
+  const check = async (label: string) => { const p = await problems(page); if (p.length) seen[label] = p; };
+  for (const s of ['s1', 'movie1', 'movie2']) {
+    await page.click(`[data-testid="season-tab-${s}"]`);
+    await page.waitForTimeout(250);
+    await check(`tab-${s}`);
+  }
+  // 탭과 칸은 64px 이상 (보이는 것만)
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('.season-tab, .dex-cell')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.width < 63.5 || r.height < 63.5); }).length);
+  expect(small).toBe(0);
+  // 상세 시트: 화면 안에 있고 닫기 버튼이 64px 이상
+  await page.click('[data-testid="season-tab-movie1"]');
+  await page.waitForTimeout(200);
+  await page.locator('.dex-cell').first().click();
+  await page.waitForSelector('[data-testid="dex-detail"]');
+  await page.waitForTimeout(200);
+  const sheet = await page.evaluate(() => {
+    const r = document.querySelector('[data-testid="dex-detail"]')!.getBoundingClientRect();
+    const c = document.querySelector('[data-testid="dex-detail-close"]')!.getBoundingClientRect();
+    return { l: r.left, r: r.right, t: r.top, b: r.bottom, W: innerWidth, H: innerHeight, closeH: c.height, closeW: c.width };
+  });
+  expect(sheet.l).toBeGreaterThanOrEqual(0);
+  expect(sheet.r).toBeLessThanOrEqual(sheet.W);
+  expect(sheet.t).toBeGreaterThanOrEqual(0);
+  expect(sheet.b).toBeLessThanOrEqual(sheet.H);
+  expect(sheet.closeH).toBeGreaterThanOrEqual(63.5);
+  await check('detail');
+  expect(seen).toEqual({});
+  await page.click('[data-testid="dex-detail-close"]');
+  await expect(page.locator('[data-testid="dex-detail"]')).toHaveCount(0);
+});
+
+test('정원 친구 칸: 가로로 넓은 캐릭터(쌍둥이·무리)도 칸을 넘치지 않는다', async ({ page }) => {
+  await freshStart(page);
+  // 가로로 가장 넓은 캐릭터를 골라 정원에 놓는다 (원본 가로세로비가 큰 순)
+  const wide: string[] = await page.evaluate(() => {
+    const c = (window as any).__tp.controller.d.content;
+    const ratio = (id: string) => { const ch = c.characters.find((x: any) => x.id === id); const a = c.appearances.find((x: any) => x.id === ch.primaryAppearanceId); return a ? a.width / a.height : 0; };
+    return c.characters.map((x: any) => x.id).sort((a: string, b: string) => ratio(b) - ratio(a)).slice(0, 3);
+  });
+  await page.evaluate(async (ids) => { await (window as any).__tp.seedFriends(ids); }, wide);
+  await page.goto('/?fakear=1');
+  await page.waitForSelector('[data-testid="home"]');
+  await page.click('[data-testid="open-garden"]');
+  await page.waitForSelector('[data-testid="garden"]');
+  await page.waitForTimeout(150);
+  expect(await page.locator('[data-testid^="friend-slot-"] img').count()).toBeGreaterThan(0);
+  const over = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const cell of document.querySelectorAll('[data-testid^="friend-slot-"]')) {
+      const c = cell.getBoundingClientRect();
+      for (const img of cell.querySelectorAll('img')) {
+        const r = img.getBoundingClientRect();
+        if (r.left < c.left - 1 || r.right > c.right + 1) out.push(`${cell.getAttribute('data-testid')} ${Math.round(r.width)} in ${Math.round(c.width)}`);
+      }
+    }
+    return out;
+  });
+  expect(over).toEqual([]);
 });
 
 test('폰 꾸미기 화면이 잘리거나 겹치지 않고 모든 색 칸이 64px 이상이다', async ({ page }) => {

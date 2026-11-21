@@ -9,13 +9,15 @@ interface Props {
   className?: string;
   /** 등장 애니메이션 시작을 늦춘다(ms). 순차 등장용 */
   delayMs?: number;
+  /** 화면 밖의 많은 칸(도감)용: 이미지를 지연 로딩·비동기 디코딩한다 */
+  lazy?: boolean;
 }
 
 /**
  * 카드/도감 등 React 화면용 캐릭터 그림. 이미지가 없거나 실패해도 이름 있는 마법 카드로 대신해
  * 친구 획득을 막지 않는다. FlatScene과 같은 규칙이다.
  */
-export function CharacterSprite({ appearance, nameKo, heightPx = 160, className, delayMs }: Props) {
+export function CharacterSprite({ appearance, nameKo, heightPx = 160, className, delayMs, lazy = false }: Props) {
   const delay = delayMs === undefined ? undefined : { animationDelay: `${delayMs / 1000}s` };
   const [failed, setFailed] = useState(false);
   const loaded = !!appearance && !failed;
@@ -27,6 +29,7 @@ export function CharacterSprite({ appearance, nameKo, heightPx = 160, className,
       src={appearance.assetUrl}
       alt={nameKo}
       draggable={false}
+      {...(lazy ? { loading: 'lazy' as const, decoding: 'async' as const } : {})}
       onError={() => setFailed(true)}
       style={photo ? undefined : { height: heightPx, width: 'auto', aspectRatio: `${appearance.width} / ${appearance.height}` }}
     />
