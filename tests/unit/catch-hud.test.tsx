@@ -448,10 +448,17 @@ describe('시즌 완성 축하와 연속 별 (화면)', () => {
       act(() => { controller.debugSolveStep(); });
       await act(async () => { await controller.flush(); });
     }
-    (controller as unknown as { streak: number }).streak = 5; // 5연속이 된 순간 (다음 프레임에 화면이 읽는 값)
-    act(() => controller.tick(50));
-    render(<HuntHud />);
+    // 4연속 뒤 5번째를 잡는다 (5번째에서 판이 끝나지 않도록 연속 수만 미리 4로 맞춘다: 이미 4마리를 잡았으니 같은 상태다)
+    expect(controller.getState().hunt!.streak).toBe(4);
+    act(() => { controller.dropBell(shadowAt(ar, 4), controller.getState().epoch); });
+    act(() => { controller.debugSolveStep(); });
+    await act(async () => { await controller.flush(); });
+    // 5번째로 판이 끝났어도 반짝임은 폰 화면(도크)이 있는 쪽에서 확인한다: 컨트롤러 값이 켜져 있고 화면에 그대로 반영된다
     expect(controller.getState().hunt!.phone.sparkle).toBe(true);
+    render(<HuntHud />);
     expect(q('svg.jewelstar-phone')!.getAttribute('data-sparkle')).toBe('true');
+    act(() => { for (let i = 0; i < 70; i++) controller.tick(50); });
+    render(<HuntHud />);
+    expect(q('svg.jewelstar-phone')!.getAttribute('data-sparkle')).toBe('false'); // 잠깐만 켜진다
   });
 });

@@ -95,6 +95,12 @@ const NO_AR: ARSupport = { supported: false, reason: 'no-webxr' };
 const CELEBRATE_MS = 1600;
 /** 실패 없이 이만큼 연속으로 잡으면 폰이 화려하게 반짝인다 */
 const STREAK_STAR = 5;
+/** 5연속 반짝임이 켜져 있는 시간 */
+const SPARKLE_MS = 3000;
+/** 안내 문구("종을 놓아 봐" 등)가 떠 있는 시간 */
+const MESSAGE_MS = 3000;
+/** 시즌 완성 도장이 떠 있는 시간 */
+const SEASON_STAMP_MS = 4000;
 
 export class GameController {
   private app: AppState = initialAppState;
@@ -146,6 +152,9 @@ export class GameController {
   private revealedSlots = new Set<number>();
   private failStreak = 0;
   private streak = 0;
+  private sparkleLeftMs = 0;
+  private messageLeftMs = 0;
+  private seasonStampLeftMs = 0;
 
   constructor(private readonly d: ControllerDeps) {
     d.audio.onCaption((c) => {
@@ -328,6 +337,7 @@ export class GameController {
       await this.persist(fn);
       this.failedFn = null;
       this.saveFailed = false;
+      if (wasCatch) this.celebrateSeasonIfNew();
       this.resumeFromSaveFailure(wasCatch);
     } catch {
       this.saveFailed = true;
@@ -506,10 +516,10 @@ export class GameController {
       this.catchPending = true;
       this.d.audio.sfx('catch');
       const at = this.iso();
-      const before = this.save;
+      this.saveBeforeCatch = this.save;
       const ok = await this.update((cur) => applyCatch(cur, { runId, slotIndex, result, nowIso: at }, this.d.content));
       if (ok) {
-        this.seasonComplete = newlyUnlockedSeason(before, this.save); // 저장이 끝난 뒤에만 축하한다
+        this.celebrateSeasonIfNew(); // 저장이 끝난 뒤에만 축하한다
         this.catchPending = false;
         this.captureSlot = null;
         if (this.app.phase === 'HUNT_ENCOUNTER') this.completeHuntCatch();
@@ -518,6 +528,14 @@ export class GameController {
     } finally {
       this.catching = false;
     }
+  }
+  /** 이번 캐치를 저장하기 직전의 저장. 저장이 끝난 뒤 새로 완성된 시즌이 있는지 비교하는 기준 */
+  private saveBeforeCatch: SaveV1 | null = null;
+  private celebrateSeasonIfNew(): void {
+    const before = this.saveBeforeCatch;
+    this.saveBeforeCatch = null;
+    this.seasonComplete = before ? newlyUnlockedSeason(before, this.save) : null;
+    this.seasonStampLeftMs = this.seasonComplete ? SEASON_STAMP_MS : 0;
   }
   private catching = false;
   private catchPending = false;
@@ -582,7 +600,7 @@ export class GameController {
       surfaceReady: !!this.d.ar?.surfaceHit(),
       arrow: arrowForSession(sess, cam),
       encounterStage: this.huntEncounterStage,
-      phone: { strength: this.phoneStrength, hz: this.phoneHz, ringId: this.ringId, shadowSlots: this.shadowSlots, nearestSlot: this.nearestSlotId, sparkle: this.streak >= STREAK_STAR },
+      phone: { strength: this.phoneStrength, hz: this.phoneHz, ringId: this.ringId, shadowSlots: this.shadowSlots, nearestSlot: this.nearestSlotId, sparkle: this.sparkleLeftMs > 0 },
       catch: this.catchSession && this.huntSlot !== null ? { slot: this.huntSlot, view: this.catchSession.view() } : null,
       failStreak: this.failStreak,
       streak: this.streak,
@@ -789,9 +807,31 @@ export class GameController {
     if (slot === null) return;
     // 그림자를 눌러서는 드러나지 않는다: 종을 끌어다 놓아야 한다 (벌이 아니라 안내)
     this.huntMessage = MSG.bell;
+    this.messageLeftMs = MESSAGE_MS;
     this.huntFeedback = null;
     this.d.ar?.huntEffect('bounce', slot);
     this.emit();
+  }
+
+  /**
+   * 종이 놓인 곳에 걸린 그림자 가운데 하나를 고른다. 보이는 거리 안이고 화면 사각형에 닿은 것만 후보이며,
+   * **종이 놓인 곳에 중심이 더 가까운 쪽**이 이긴다(겹쳐 있어도 아이가 겨눈 친구가 드러나게). 중심 거리가 같으면 카메라에 가까운 쪽.
+   * maxDist 를 주면 그보다 먼 친구는 후보에서 뺀다.
+   */
+  private pickShadowAt(pointer: { x: number; y: number }, cam: NonNullable<ReturnType<NonNullable<ControllerDeps['ar']>['cameraState']>>, maxDist: number): { slot: number; dist: number } | null {
+    const sess = this.huntSession;
+    if (!sess) return null;
+    let best: { slot: number; dist: number; off: number } | null = null;
+    for (const f of sess.friends) {
+      if (f.found) continue;
+      const d = Math.hypot(f.pos[0] - cam.pos[0], f.pos[1] - cam.pos[1], f.pos[2] - cam.pos[2]);
+      if (d > maxDist) continue;
+      const rect = this.rectOf(f.slot, cam);
+      if (!bellHitsShadow({ bell: pointer, rect, slackPx: 12 })) continue;
+      const off = Math.hypot(pointer.x - (rect!.x + rect!.w / 2), pointer.y - (rect!.y + rect!.h / 2));
+      if (!best || off < best.off - 0.5 || (Math.abs(off - best.off) <= 0.5 && d < best.dist)) best = { slot: f.slot, dist: d, off };
+    }
+    return best ? { slot: best.slot, dist: best.dist } : null;
   }
 
   /**
@@ -803,15 +843,7 @@ export class GameController {
     const cam = this.d.ar?.cameraState();
     if (!sess || !cam || epoch !== this.epoch || this.app.phase !== 'HUNT_SEEKING') return 'miss';
     const def = HUNT_LEVELS[sess.level];
-    let best: { slot: number; dist: number } | null = null;
-    for (const f of sess.friends) {
-      if (f.found) continue;
-      const d = Math.hypot(f.pos[0] - cam.pos[0], f.pos[1] - cam.pos[1], f.pos[2] - cam.pos[2]);
-      if (d > def.visibleM) continue; // 그림자가 보이는 거리 밖
-      const rect = this.rectOf(f.slot, cam);
-      if (!bellHitsShadow({ bell: pointer, rect, slackPx: 12 })) continue;
-      if (!best || d < best.dist) best = { slot: f.slot, dist: d };
-    }
+    const best = this.pickShadowAt(pointer, cam, def.visibleM);
     if (!best) {
       this.huntMessage = null;
       this.emit();
@@ -819,6 +851,7 @@ export class GameController {
     }
     if (best.dist > def.tapM) {
       this.huntMessage = MSG.tooFar; // 벌이 아니다: 친구가 몸을 흔들며 안내한다
+      this.messageLeftMs = MESSAGE_MS;
       this.huntFeedback = 'too-far';
       this.d.ar?.huntEffect('bounce', best.slot);
       this.emit();
@@ -845,14 +878,8 @@ export class GameController {
     const sess = this.huntSession;
     const cam = this.d.ar?.cameraState();
     if (!sess || !cam || this.app.phase !== 'HUNT_SEEKING') return false;
-    const def = HUNT_LEVELS[sess.level];
-    for (const f of sess.friends) {
-      if (f.found) continue;
-      const d = Math.hypot(f.pos[0] - cam.pos[0], f.pos[1] - cam.pos[1], f.pos[2] - cam.pos[2]);
-      if (d > def.tapM) continue;
-      if (bellHitsShadow({ bell: pointer, rect: this.rectOf(f.slot, cam), slackPx: 12 })) return true;
-    }
-    return false;
+    const hit = this.pickShadowAt(pointer, cam, HUNT_LEVELS[sess.level].visibleM);
+    return hit !== null && hit.dist <= HUNT_LEVELS[sess.level].tapM; // 너무 멀어 안내만 나올 그림자는 반짝이지 않는다
   }
 
   /** 종을 짧게 탭했다(끌기가 어려운 아이를 위한 대체 입력): 카메라에 가장 가까운 보이는 그림자에 종이 날아간다 */
@@ -896,6 +923,7 @@ export class GameController {
       attempt: nextAttempt(this.failStreak),
     });
     this.seasonComplete = null;
+    this.seasonStampLeftMs = 0;
     this.revealedSlots.add(slot);
     this.pendingCatchResult = { errors: 0, hintUsed: false, manualAssist: false, autoAssist: false };
     this.huntSlot = slot;
@@ -924,10 +952,12 @@ export class GameController {
       this.huntEncounterStage = 'reveal'; // 저장되는 동안 더 이상 터치를 받지 않는다
       this.failStreak = 0;
       this.streak += 1;
+      if (this.streak === STREAK_STAR) this.sparkleLeftMs = SPARKLE_MS;
       void this.finishCatch(); // 폰으로 빨려 드는 효과는 저장이 끝난 뒤(completeHuntCatch)에 낸다
     } else if (v.status === 'escaped') {
       this.failStreak += 1;
       this.streak = 0;
+      this.sparkleLeftMs = 0;
       this.catchSession = null;
       this.revealedSlots.delete(slot);
       this.huntSlot = null;
@@ -964,6 +994,17 @@ export class GameController {
     this.huntSession = sessionForRun(this.huntSession.level, run);
     this.huntOfferRehide = false;
     this.huntMessage = null;
+    // 붙잡던 중이었다면 그 시도를 깨끗이 버린다(새 자리에서 그림자부터 다시). 연속 성공도 새 판처럼 0부터
+    this.resetEncounter();
+    this.huntSlot = null;
+    this.huntEncounterStage = null;
+    this.captureSlot = null;
+    this.catchPending = false;
+    this.streak = 0;
+    this.sparkleLeftMs = 0;
+    this.messageLeftMs = 0;
+    this.seasonComplete = null;
+    this.seasonStampLeftMs = 0;
     this.d.ar?.clearHunt();
     this.dispatch({ type: 'HUNT_REHIDE' });
     this.emit();
@@ -1073,6 +1114,7 @@ export class GameController {
   /** 프레임 루프에서 호출. wallDtMs는 실제 경과 시간이며 여기서 clamp한다. */
   tick(wallDtMs: number): void {
     const dt = clampDt(wallDtMs);
+    this.tickTimedUi(dt);
     if (this.celebrateLeftMs > 0) {
       const was = this.celebrateLeftMs;
       this.celebrateLeftMs = Math.max(0, was - dt);
@@ -1085,6 +1127,31 @@ export class GameController {
    * 사냥 단계의 시간. 숨기는 중·걸어 다니며 찾는 중에는 무입력 정지를 세지 않는다(걷는 동안 화면을 누르지 않는 것이 정상).
    * 부탁 놀이·캐치 중에만 30초 무입력 정지가 적용된다. 이 단계를 처리했으면 true.
    */
+  /** 시간이 지나면 저절로 사라지는 화면 요소들: 안내 문구, 시즌 도장, 5연속 반짝임 */
+  private tickTimedUi(dt: number): void {
+    let changed = false;
+    if (this.messageLeftMs > 0) {
+      this.messageLeftMs = Math.max(0, this.messageLeftMs - dt);
+      if (this.messageLeftMs === 0 && (this.huntMessage === MSG.bell || this.huntMessage === MSG.tooFar)) {
+        this.huntMessage = null;
+        this.huntFeedback = null;
+        changed = true;
+      }
+    }
+    if (this.seasonStampLeftMs > 0) {
+      this.seasonStampLeftMs = Math.max(0, this.seasonStampLeftMs - dt);
+      if (this.seasonStampLeftMs === 0 && this.seasonComplete) {
+        this.seasonComplete = null;
+        changed = true;
+      }
+    }
+    if (this.sparkleLeftMs > 0) {
+      this.sparkleLeftMs = Math.max(0, this.sparkleLeftMs - dt);
+      if (this.sparkleLeftMs === 0) changed = true;
+    }
+    if (changed) this.emit();
+  }
+
   private tickHunt(dt: number): boolean {
     const phase = this.app.phase;
     if (phase === 'HUNT_HIDING' || phase === 'HUNT_SEEKING') {
@@ -1144,6 +1211,11 @@ export class GameController {
     const def = HUNT_LEVELS[sess.level];
     const near = nearestUnfound(sess, cam.pos);
     this.nearestSlotId = near ? near.slot : null;
+    if (near && near.dist <= def.tapM && this.huntFeedback === 'too-far') {
+      this.huntMessage = null;
+      this.huntFeedback = null;
+      this.messageLeftMs = 0;
+    }
     const strength = near ? ringStrength(near.dist, def.visibleM + CATCH.ringExtraM) : 0;
     const cue = bellCue(strength);
     this.phoneStrength = strength;

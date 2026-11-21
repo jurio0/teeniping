@@ -353,6 +353,24 @@ test('정원 친구 칸: 가로로 넓은 캐릭터(쌍둥이·무리)도 칸을
   expect(over).toEqual([]);
 });
 
+test('도감: 못 만난 친구는 칸에서도 상세 시트에서도 색이 보이지 않는다 (그림이 어둡게 눌려 있다)', async ({ page }) => {
+  await freshStart(page);
+  await page.evaluate(async () => { await (window as any).__tp.seedFriends(['limeping']); });
+  await page.goto('/?fakear=1');
+  await page.waitForSelector('[data-testid="home"]');
+  await page.click('[data-testid="open-collection"]');
+  await page.waitForSelector('[data-testid="collection"]');
+  await page.click('[data-testid="season-tab-s1"]');
+  await page.waitForTimeout(300);
+  const filterOf = (sel: string) => page.evaluate((q) => { const el = document.querySelector(q); return el ? getComputedStyle(el).filter : null; }, sel);
+  const cellFilter = await filterOf('.dex-cell.silhouette .dex-shadow img');
+  expect(cellFilter).toContain('brightness(0)');
+  await page.locator('.dex-cell.silhouette').first().click();
+  await page.waitForSelector('[data-testid="dex-detail"]');
+  const sheetFilter = await filterOf('.dex-sheet.silhouette .dex-shadow img');
+  expect(sheetFilter).toContain('brightness(0)');
+});
+
 test('폰 꾸미기 화면이 잘리거나 겹치지 않고 모든 색 칸이 64px 이상이다', async ({ page }) => {
   await freshStart(page);
   await page.evaluate(async () => {

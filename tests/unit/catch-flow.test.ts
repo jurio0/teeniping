@@ -604,3 +604,154 @@ describe('시즌 완성 축하 · 연속 별 · 폰 꾸미기 (컨트롤러)', (
     expect(c.getState().save.revision).toBe(rev);
   });
 });
+
+describe('최종 리뷰 반영 — 겹친 그림자·다시 숨기기·안내 문구·도장·반짝임', () => {
+  const placeAt = async (positions: V3[]) => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await rigRun(c, IDS);
+    positions.forEach((p) => { ar.surface = p; c.hideHere(); });
+    for (let i = positions.length; i < 5; i++) { ar.surface = [20 + i * 2, 0, -3]; c.hideHere(); }
+    c.beginSeeking();
+    return { c, ar };
+  };
+
+  test('I1: 화면에서 가까이 겹친 그림자 둘 — 종을 놓은 곳에 더 가까운 중심의 친구가 드러난다 (카메라에 가까운 쪽이 아니라)', async () => {
+    const { c, ar } = await placeAt([[0, 0, -3], [0.45, 0, -3.8]]);
+    stand(ar, [0, 0, -1]);
+    const b = screenOf(ar, [0.45, 0.09, -3.8]);
+    const a = screenOf(ar, [0, 0.09, -3]);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(60); // 두 상자가 겹칠 만큼 가깝다
+    expect(c.bellHover(b)).toBe(true);
+    expect(c.dropBell(b, epoch(c))).toBe('revealed');
+    expect(c.getState().lastCaughtId).toBe(IDS[1]); // B (두 번째로 숨긴 친구)
+  });
+  test('I1: 같은 시선 위에 겹친 둘이면 카메라에 가까운 쪽 (중심이 같을 때의 동점 규칙은 그대로)', async () => {
+    const { c, ar } = await placeAt([[0, 0, -3], [0, 0, -4]]);
+    stand(ar, [0, 0, -1]);
+    expect(c.dropBell(screenOf(ar, [0, 0.09, -3]), epoch(c))).toBe('revealed');
+    expect(c.getState().lastCaughtId).toBe(IDS[0]);
+  });
+
+  test('I2: 붙잡는 중 "다시 숨기기"를 누르면 붙잡기가 깨끗이 끝나고, 새 자리에서 그림자부터 다시 시작한다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
+    expect(c.getState().hunt!.catch).not.toBeNull();
+    c.rehide();
+    const h = c.getState().hunt!;
+    expect(h.catch).toBeNull();
+    expect(h.encounterStage).toBeNull();
+    expect(c.getState().app.phase).toBe('HUNT_HIDING');
+    // 새로 숨기고 다시 찾으면 0번 친구는 새 자리의 그림자다
+    for (let i = 0; i < 5; i++) { ar.surface = [10 + i * 1.2, 0, -3]; c.hideHere(); }
+    c.beginSeeking();
+    expect(c.getState().hunt!.catch).toBeNull();
+    const f0 = ar.hunt.friends.find((f) => f.slot === 0)!;
+    expect(f0.mode).toBe('shadow');
+    expect(f0.pos[0]).toBeGreaterThanOrEqual(10);
+  });
+
+  test('I3: 안내 문구는 몇 초 뒤 저절로 사라진다 ("종을 놓아 봐", "더 가까이 가 볼까?")', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    stand(ar, [0, 0, -2]);
+    c.tapWorld(faceFriend(ar, 0), epoch(c)); // 그림자를 직접 누름
+    expect(c.getState().hunt!.message).toBe('종을 끌어다 그림자에 놓아 봐!');
+    for (let i = 0; i < 40; i++) c.tick(50); // 2초
+    expect(c.getState().hunt!.message).not.toBeNull();
+    for (let i = 0; i < 60; i++) c.tick(50); // 총 5초
+    expect(c.getState().hunt!.message).toBeNull();
+    expect(c.getState().hunt!.feedback).toBeNull();
+  });
+  test('I3: 멀리서 놓아 "더 가까이"가 뜬 뒤 탭 가능 거리 안으로 걸어가면 바로 사라진다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    stand(ar, [0, 0, 2.5]); // 친구 0까지 5.5m: 보이지만 탭 가능 거리 밖
+    expect(c.dropBell(screenOf(ar, [0, 0.09, -3]), epoch(c))).toBe('too-far');
+    expect(c.getState().hunt!.message).toBe('더 가까이 가 볼까?');
+    stand(ar, [0, 0, -1]); // 걸어서 가까이 감
+    c.tick(50);
+    expect(c.getState().hunt!.message).toBeNull();
+    expect(c.getState().hunt!.feedback).toBeNull();
+  });
+
+  test('I4: 시즌 완성 도장은 몇 초 뒤 저절로 사라지고, 판이 끝나 홈·정원으로 가도 남지 않는다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await rigRun(c, ['teureoping', 'hachuping', 'limeping', 'museping', 'takaping']);
+    for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; c.hideHere(); }
+    c.beginSeeking();
+    expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
+    c.debugSolveStep();
+    await c.flush();
+    expect(c.getState().seasonComplete).toBe('movie1');
+    for (let i = 0; i < 40; i++) c.tick(50); // 2초
+    expect(c.getState().seasonComplete).toBe('movie1');
+    for (let i = 0; i < 80; i++) c.tick(50); // 총 6초
+    expect(c.getState().seasonComplete).toBeNull();
+  });
+  test('I4: 도장이 떠 있는 채로 판을 끝내고 나가면 도장이 따라가지 않는다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await rigRun(c, ['teureoping', 'hachuping', 'limeping', 'museping', 'takaping']);
+    for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; c.hideHere(); }
+    c.beginSeeking();
+    for (let i = 0; i < 5; i++) { expect(c.dropBell(faceFriend(ar, i), epoch(c))).toBe('revealed'); c.debugSolveStep(); await c.flush(); }
+    expect(c.getState().app.phase).toBe('HUNT_DONE');
+    await c.finishHunt();
+    expect(c.getState().seasonComplete).toBeNull();
+  });
+
+  test('I5: 5연속의 반짝임은 잠깐만 켜지고(약 3초) 저절로 꺼진다', async () => {
+    const { c, ar } = await mk();
+    await c.startHuntRound(root());
+    await rigRun(c, IDS);
+    for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; c.hideHere(); }
+    c.beginSeeking();
+    (c as unknown as { streak: number }).streak = 4; // 4연속을 한 상태에서 5번째를 잡는다
+    expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
+    c.debugSolveStep();
+    await c.flush();
+    expect(c.getState().hunt!.streak).toBe(5);
+    expect(c.getState().hunt!.phone.sparkle).toBe(true);
+    for (let i = 0; i < 40; i++) c.tick(50); // 2초
+    expect(c.getState().hunt!.phone.sparkle).toBe(true);
+    for (let i = 0; i < 60; i++) c.tick(50); // 총 5초
+    expect(c.getState().hunt!.phone.sparkle).toBe(false);
+  });
+  test('I5: 새 판을 시작하면 연속 성공과 반짝임이 0부터다', async () => {
+    const { c, ar } = await mk();
+    await seekingRound(c, ar);
+    (c as unknown as { streak: number; sparkleLeftMs: number }).streak = 7;
+    (c as unknown as { sparkleLeftMs: number }).sparkleLeftMs = 2000;
+    c.rehide();
+    expect(c.getState().hunt!.streak).toBe(0);
+    expect(c.getState().hunt!.phone.sparkle).toBe(false);
+  });
+  test('저장이 한 번 실패했다가 "다시 저장"으로 성공해도 시즌 완성 도장이 뜬다', async () => {
+    class Flaky extends MemoryRepository {
+      fail = false;
+      async commit(next: Parameters<MemoryRepository['commit']>[0]) {
+        if (this.fail && Object.keys(next.friends).length > 0) throw new Error('quota');
+        return super.commit(next);
+      }
+    }
+    const repo = new Flaky(content);
+    const { c, ar } = await mk({ repo });
+    await c.startHuntRound(root());
+    await rigRun(c, ['teureoping', 'hachuping', 'limeping', 'museping', 'takaping']);
+    for (let i = 0; i < 5; i++) { ar.surface = [i * 1.2, 0, -3]; c.hideHere(); }
+    c.beginSeeking();
+    expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
+    repo.fail = true;
+    c.debugSolveStep();
+    await c.flush();
+    expect(c.getState().seasonComplete).toBeNull();
+    repo.fail = false;
+    await c.retrySave();
+    await c.flush();
+    expect(c.getState().save.phone.unlocked).toContain('ribbon:lavender');
+    expect(c.getState().seasonComplete).toBe('movie1');
+  });
+});

@@ -175,11 +175,13 @@ tests/unit, e2e/    Vitest, Playwright
 |---|---|
 | `npm run roster:gen && npm run assets:build && npm run content:validate` | roster:gen ok (175 characters, 199 appearances), assets:build ok (199 appearances), content:validate ok (231 source files verified). 다시 돌려도 생성 파일에 변화 없음 |
 | `npm run typecheck` | 종료 코드 0 |
-| `npm run test` | Test Files 70 passed (70) · Tests 1587 passed (1587) |
+| `npm run test` | Test Files 70 passed (70) · Tests 1599 passed (1599) |
 | `npm run build` | ✓ built |
-| `npm run test:e2e` (390×844, 360×740) | 64 passed · 2 skipped (옛 "16종 모양을 마우스로 그려 완성" 시험 1개 × 화면 2종 — 흐름에서 빠져 건너뜀) |
+| `npm run test:e2e` (390×844, 360×740) | 66 passed · 2 skipped (옛 "16종 모양을 마우스로 그려 완성" 시험 1개 × 화면 2종 — 흐름에서 빠져 건너뜀) |
 | `teenieping_images/` 변경 | 0 개 |
 | 프로덕션 번들의 디버그/가짜 AR 코드(`createFakeAr`·`seedFriends`·`seedDecorations`·`setFirstFriend`·`dropBellOnNearest`·`__tp`·`heartPoints`) | 0 개 파일 |
+
+마지막으로 독립 리뷰어가 전체 브랜치를 읽고 재현해 보고한 문제(도감 상세 시트에서 못 만난 친구가 풀컬러로 보임, 겹친 그림자에서 엉뚱한 친구가 드러남 등 6건)를 모두 재현 테스트로 고쳤습니다. 남은 낮은 우선순위 항목은 `.superpowers/sdd/…/progress.md` 의 `Final:` 줄에 있습니다.
 
 단위 테스트의 핵심 규칙(저장 검증, 시즌 보상, 낡은 입력 무시, 모션 줄이기 등)은 **일부러 코드를 망가뜨려 테스트가 실패하는지 확인**했습니다(변이 확인). 처음에 살아남은 변이는 테스트를 보강해 잡았습니다.
 화면은 360×740, 390×844 에서 스크린샷을 눈으로 읽어 확인했습니다. 단, **가짜 AR 은 3D 친구를 그리지 않아서** 월드의 그림자·드러남·흡수 연출은 화면으로 본 적이 없습니다(Three 장면 그래프 시험만).

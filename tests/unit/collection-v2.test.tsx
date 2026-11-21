@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -335,5 +337,21 @@ describe('자막', () => {
     const c = await mount({ limeping: friend('limeping') });
     await act(async () => { await (c as unknown as { d: { audio: { playCue(id: string): Promise<void> } } }).d.audio.playCue('start'); });
     expect(q('[data-testid="caption"]')).toBeNull();
+  });
+});
+
+describe('못 만난 친구의 그림은 어디서도 색이 새지 않는다 (최종 리뷰 C1)', () => {
+  const css = () => readFileSync(join(process.cwd(), 'src/styles/screens.css'), 'utf8');
+  test('상세 시트의 못 만난 그림에도 칸과 같은 어둡게 누르는 규칙이 걸려 있다', () => {
+    // happy-dom은 CSS를 읽지 않으므로 스타일시트에 규칙이 있는지를 본다 (실제 화면은 e2e에서 픽셀로 확인)
+    expect(css()).toMatch(/\.dex-sheet\.silhouette\s+\.dex-shadow\s+img\s*\{[^}]*brightness\(0\)/);
+    expect(css()).toMatch(/\.dex-cell\.silhouette\s+\.dex-shadow\s+img\s*\{[^}]*brightness\(0\)/);
+  });
+  test('시트의 못 만난 그림 요소가 그 규칙이 닿는 구조다 (.dex-sheet.silhouette > … .dex-shadow > img)', async () => {
+    await mount({ limeping: friend('limeping') });
+    selectTab('s1');
+    const ghost = ofSeason('s1').find((c) => c.id !== 'limeping')!;
+    await act(async () => { q(`[data-testid="dex-${ghost.id}"]`)!.click(); });
+    expect(q('.dex-sheet.silhouette .dex-shadow img')).not.toBeNull();
   });
 });
