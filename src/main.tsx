@@ -15,9 +15,14 @@ import { openRepository } from './storage/SaveRepository';
 
 async function start(): Promise<void> {
   const rootEl = document.getElementById('root')!;
-  const res = await fetch('/game-content.json');
+  const base = import.meta.env.BASE_URL;
+  const res = await fetch(`${base}game-content.json`);
   if (!res.ok) throw new Error(`game-content.json ${res.status}`);
   const content = (await res.json()) as GameContent;
+  // 콘텐츠 JSON의 assetUrl은 '/assets/...' 절대경로다. 하위 경로 배포(base != '/')에서는 base를 앞에 붙인다.
+  if (base !== '/') {
+    for (const a of content.appearances) a.assetUrl = base + a.assetUrl.replace(/^\//, '');
+  }
 
   const audio = createAudioService({
     speechSynthesis: 'speechSynthesis' in window ? window.speechSynthesis : undefined,
