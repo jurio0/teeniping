@@ -371,13 +371,13 @@ test('도감: 못 만난 친구는 칸에서도 상세 시트에서도 색이 �
   expect(sheetFilter).toContain('brightness(0)');
 });
 
-test('폰 꾸미기 화면이 잘리거나 겹치지 않고 모든 색 칸이 64px 이상이다', async ({ page }) => {
+test('폰 꾸미기 화면이 잘리거나 겹치지 않고 모든 탭·항목 칸이 64px 이상이다', async ({ page }) => {
   await freshStart(page);
   await page.evaluate(async () => {
     await (window as any).__tp.seedFriends(['hachuping', 'limeping', 'museping']);
     const d = (window as any).__tp.controller.d;
     const cur = (await d.repo.load()).save;
-    await d.repo.commit({ ...cur, revision: cur.revision + 1, phone: { gem: 'mint', ribbon: 'pink', unlocked: ['gem:pink', 'ribbon:pink', 'gem:mint', 'ribbon:white'] } });
+    await d.repo.commit({ ...cur, revision: cur.revision + 1, phone: { ...cur.phone, gem: 'mint', unlocked: [...cur.phone.unlocked, 'gem:mint', 'ribbon:white'] } });
   });
   await page.goto('/?fakear=1');
   await page.waitForSelector('[data-testid="home"]');
@@ -386,12 +386,19 @@ test('폰 꾸미기 화면이 잘리거나 겹치지 않고 모든 색 칸이 64
   await page.waitForSelector('[data-testid="phone-style"]');
   await page.waitForTimeout(200);
   expect(await problems(page)).toEqual([]);
-  const small = await page.evaluate(() =>
-    [...document.querySelectorAll('.style-swatch')].filter((el) => { const r = el.getBoundingClientRect(); return r.width < 63.5 || r.height < 63.5; }).length);
-  expect(small).toBe(0);
-  // 보석 묶음과 리본 묶음이 모두 스크롤 없이 화면 안에 들어온다
-  const bottoms = await page.evaluate(() => ({ h: innerHeight, last: Math.max(...[...document.querySelectorAll('.style-swatch')].map((el) => el.getBoundingClientRect().bottom)) }));
-  expect(bottoms.last).toBeLessThanOrEqual(bottoms.h);
+  for (const kind of ['gem', 'ribbon', 'body', 'screen', 'crown', 'charm', 'sticker']) {
+    await page.click(`[data-testid="style-tab-${kind}"]`);
+    const shape = await page.evaluate(() => {
+      const r = (el: Element) => el.getBoundingClientRect();
+      const small = [...document.querySelectorAll('.style-tab, .style-item')].filter((el) => r(el).width < 63.5 || r(el).height < 63.5).length;
+      const screen = document.querySelector('.phone-style-screen') as HTMLElement;
+      return { small, pageScroll: screen.scrollHeight - screen.clientHeight, sideways: document.documentElement.scrollWidth - innerWidth, tabsRight: Math.max(...[...document.querySelectorAll('.style-tab')].map((el) => r(el).right)) - innerWidth };
+    });
+    expect(shape.small, kind).toBe(0);
+    expect(shape.pageScroll, `${kind}: 화면 전체는 스크롤하지 않는다(항목 격자만 스크롤)`).toBeLessThanOrEqual(0);
+    expect(shape.sideways, kind).toBeLessThanOrEqual(0);
+    expect(shape.tabsRight, kind).toBeLessThanOrEqual(0);
+  }
 });
 
 test('장식 12개를 모두 가져도 정원·보관함·선물 고르기 화면이 잘리거나 겹치지 않는다 (스크롤은 허용)', async ({ page }) => {

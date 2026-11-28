@@ -114,7 +114,7 @@ export function PhoneStyleScreen() {
       </header>
       <ProgressStrip met={met} />
       <div className="style-preview" data-testid="style-preview">
-        <JewelstarPhone strength={0} ringId={0} faces={[null, null, null, null, null]} style={phone} reducedMotion={reduced} widthPx={84} />
+        <JewelstarPhone strength={0} ringId={0} faces={[null, null, null, null, null]} style={phone} reducedMotion={reduced} widthPx={72} />
       </div>
       <div className="style-tabs" role="tablist" aria-label="꾸미기 종류">
         {STYLE_KINDS.map((k) => (
