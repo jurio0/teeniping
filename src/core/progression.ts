@@ -3,8 +3,7 @@ import { HUNT_COUNT } from './hunt/config';
 import type { HuntLevel } from './hunt/types';
 import { MAX_APPLIED_EVENTS } from './saveSchema';
 import { recordResult } from './difficulty';
-import { isSeasonComplete } from './collection';
-import { unlockSeasonReward } from './phoneStyle';
+import { unlockMilestones } from './phoneStyle';
 import { STICKER_IDS, allDecorationsOwned, decorationCandidates, petalsPerDecoration, redemptionCandidates, unlockedWorldIds } from './rewards';
 import type { GameContent, MiniResult, SaveV1 } from './types';
 
@@ -133,10 +132,8 @@ export function applyCatch(
     ? { ...save.skills, [slot.miniGameId]: recordResult(save.skills[slot.miniGameId], c.result, cap) }
     : save.skills;
 
-  // 한 시즌의 모든 캐릭터를 만났으면 그 시즌 전용 꾸미기가 열린다. 이미 열렸으면 그대로(멱등).
-  // 보상이 빠진 옛 저장도 이 캐치에서 바로잡힌다: 이번 친구의 시즌이 완성이면 늘 확인한다.
-  const metNow = { ...save, friends };
-  const phone = isSeasonComplete(content, metNow, character.seasonId) ? unlockSeasonReward(save.phone, character.seasonId) : save.phone;
+  // 만난 친구 수가 5의 배수를 넘을 때마다 꾸미기가 열린다. 이미 있던 친구는 수가 그대로라 같은 객체가 남는다
+  const phone = unlockMilestones(save.phone, Object.keys(friends).length);
 
   return {
     ...bump(save, c.nowIso),

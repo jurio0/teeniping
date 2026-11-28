@@ -2,7 +2,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { JewelstarPhone } from '../../src/ui/JewelstarPhone';
-import { GEM_IDS, RIBBON_IDS, DEFAULT_PHONE_STYLE } from '../../src/core/phoneStyle';
+import { DEFAULT_PHONE_STYLE, PHONE_CATALOG, STYLE_IDS, STYLE_KINDS } from '../../src/core/phoneStyle';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -99,16 +99,19 @@ describe('JewelstarPhone — 종소리 세기', () => {
 describe('JewelstarPhone — 꾸미기·얼굴·종 끌기', () => {
   test('젬과 리본 색이 바뀌면 그림이 달라지고, 모든 종류가 서로 다르다', () => {
     const gems = new Set<string>(), ribbons = new Set<string>();
-    for (const gem of GEM_IDS) { show({ style: { gem, ribbon: 'pink' } }); gems.add(q('[data-testid="phone-gem"]')!.outerHTML); }
-    for (const ribbon of RIBBON_IDS) { show({ style: { gem: 'pink', ribbon } }); ribbons.add(q('[data-testid="phone-ribbon"]')!.outerHTML); }
-    expect(gems.size).toBe(GEM_IDS.length);
-    expect(ribbons.size).toBe(RIBBON_IDS.length);
+    for (const gem of STYLE_IDS.gem) { show({ style: { gem } }); gems.add(q('[data-testid="phone-gem"]')!.outerHTML); }
+    for (const ribbon of STYLE_IDS.ribbon) { show({ style: { ribbon } }); ribbons.add(q('[data-testid="phone-ribbon"]')!.outerHTML); }
+    expect(gems.size).toBe(STYLE_IDS.gem.length);
+    expect(ribbons.size).toBe(STYLE_IDS.ribbon.length);
   });
   test('알 수 없는 젬·리본 id여도 던지지 않고 기본 색으로 그린다', () => {
     expect(() => show({ style: { gem: 'nope' as never, ribbon: 'nope' as never } })).not.toThrow();
     const unknown = q('[data-testid="phone-gem"]')!.outerHTML;
     show({ style: DEFAULT_PHONE_STYLE });
     expect(unknown).toBe(q('[data-testid="phone-gem"]')!.outerHTML);
+    const fallback = html();
+    show({ style: DEFAULT_PHONE_STYLE });
+    expect(fallback.replace(/data-style-\w+="[^"]*"/g, '')).toBe(html().replace(/data-style-\w+="[^"]*"/g, ''));
   });
   test('얼굴 5칸: 찾은 칸만 그림이 있다', () => {
     show({ faces: ['/a.webp', null, '/b.webp', null, null] });
@@ -161,5 +164,115 @@ describe('JewelstarPhone — 반짝임', () => {
   test('sparkle이 꺼져 있으면 반짝임이 없다', () => {
     show({ sparkle: false });
     expect(qa('[data-testid^="phone-sparkle-"]')).toHaveLength(0);
+  });
+});
+
+const SIG_TARGETS = ['phone-body', 'phone-body-pattern', 'phone-screen-pattern', 'phone-crown', 'phone-charm', 'phone-sticker'];
+/** 폰 그림 중 꾸미기가 바꿀 수 있는 부분의 마크업. useId가 다른 렌더끼리 달라지므로 id는 걷어낸다 */
+const signature = (): string => {
+  const svg = q('svg.jewelstar-phone')!;
+  const parts = SIG_TARGETS.map((t) => svg.querySelector(`[data-testid="${t}"]`)?.outerHTML ?? '');
+  const gradients = [...svg.querySelectorAll('linearGradient')].map((g) => g.innerHTML);
+  return [svg.getAttribute('viewBox'), ...parts, ...gradients, svg.querySelector('[data-testid="phone-gem"]')!.outerHTML, svg.querySelector('[data-testid="phone-ribbon"]')!.outerHTML]
+    .join('|')
+    .replace(/(?:url\(#|id=")[^)"]*[-]/g, '');
+};
+
+describe('JewelstarPhone — 7종류 꾸미기', () => {
+  test('모든 종류에서 기본이 아닌 모든 항목이 기본과도, 같은 종류의 다른 항목과도 다르게 그려진다 (색만 바꾼 게 아니라 마크업이 다르다)', () => {
+    for (const kind of STYLE_KINDS) {
+      const seen = new Map<string, string>();
+      for (const id of STYLE_IDS[kind]) {
+        show({ style: { ...DEFAULT_PHONE_STYLE, [kind]: id } });
+        const sig = signature();
+        expect(seen.get(sig), `${kind}:${id}가 ${seen.get(sig)}와 같다`).toBeUndefined();
+        seen.set(sig, id);
+      }
+      expect(seen.size).toBe(STYLE_IDS[kind].length);
+    }
+    expect(PHONE_CATALOG).toHaveLength(35);
+  });
+  test('본체·화면·왕관 항목은 색뿐 아니라 도형 구성이 다르다 (기본 대비 무늬가 더해지거나 모양이 바뀐다)', () => {
+    const shapes = (over: object): string => {
+      show({ style: { ...DEFAULT_PHONE_STYLE, ...over } });
+      const tag = (t: string) => [...q(`[data-testid="${t}"]`)!.querySelectorAll('*')].map((e) => e.tagName).join(',');
+      return `${tag('phone-body-pattern')}/${tag('phone-screen-pattern')}/${tag('phone-crown')}`;
+    };
+    const base = shapes({});
+    for (const [kind, ids] of [['body', STYLE_IDS.body], ['screen', STYLE_IDS.screen], ['crown', STYLE_IDS.crown]] as const) {
+      for (const id of ids.slice(1)) {
+        const dist = new Set<string>();
+        dist.add(base);
+        dist.add(shapes({ [kind]: id }));
+        expect(dist.size, `${kind}:${id}`).toBe(2);
+      }
+    }
+  });
+  test('폰줄은 있을 때만 그려지고, 있으면 그림이 아래로 길어진다', () => {
+    show({ style: { ...DEFAULT_PHONE_STYLE, charm: 'none' } });
+    expect(q('[data-testid="phone-charm"]')).toBeNull();
+    const h0 = Number(q('svg.jewelstar-phone')!.getAttribute('viewBox')!.split(' ')[3]);
+    show({ style: { ...DEFAULT_PHONE_STYLE, charm: 'bunny' } });
+    expect(q('[data-testid="phone-charm"]')).not.toBeNull();
+    expect(Number(q('svg.jewelstar-phone')!.getAttribute('viewBox')!.split(' ')[3])).toBeGreaterThan(h0);
+  });
+  test('스티커는 있을 때만 그려지고 여러 장 붙는다', () => {
+    show({ style: { ...DEFAULT_PHONE_STYLE, sticker: 'none' } });
+    expect(q('[data-testid="phone-sticker"]')).toBeNull();
+    show({ style: { ...DEFAULT_PHONE_STYLE, sticker: 'stars' } });
+    expect(q('[data-testid="phone-sticker"]')!.children.length).toBeGreaterThanOrEqual(5);
+  });
+  test('고른 7가지가 data-style-* 속성에 드러난다', () => {
+    show({ style: { gem: 'rose', ribbon: 'sky', body: 'galaxy', screen: 'aurora', crown: 'cat', charm: 'moon', sticker: 'rainbow' } });
+    const svg = q('svg.jewelstar-phone')!;
+    expect(STYLE_KINDS.map((k) => svg.getAttribute(`data-style-${k}`))).toEqual(['rose', 'sky', 'galaxy', 'aurora', 'cat', 'moon', 'rainbow']);
+  });
+  test('기본 항목은 예전 그림과 같다: 보라→분홍 본체, 금빛 왕관, 별빛 점 화면, 폰줄·스티커 없음', () => {
+    show();
+    expect(q('[data-testid="phone-body"]')!.getAttribute('stroke')).toBe('#a98be0');
+    const stops = [...q('svg.jewelstar-phone')!.querySelectorAll('linearGradient')[0]!.querySelectorAll('stop')].map((e) => e.getAttribute('stop-color'));
+    expect(stops).toEqual(['#dccbff', '#f3c6e6', '#f9a9cc']);
+    const crown = q('[data-testid="phone-crown"] path')!;
+    expect(crown.getAttribute('d')).toBe('M30 46 L35 26 L48 36 L60 18 L72 36 L85 26 L90 46 Z');
+    expect(q('[data-testid="phone-screen-pattern"]')!.querySelectorAll('circle')).toHaveLength(4);
+    expect(q('[data-testid="phone-charm"]')).toBeNull();
+    expect(q('[data-testid="phone-sticker"]')).toBeNull();
+    expect(q('svg.jewelstar-phone')!.getAttribute('viewBox')).toBe('0 0 120 192');
+  });
+});
+
+describe('JewelstarPhone — 꾸미기의 움직임', () => {
+  const all = { ...DEFAULT_PHONE_STYLE, body: 'galaxy', screen: 'ocean', charm: 'bunny' } as const;
+  const animated = (): number => qa('[class*="style-"], .phone-charm-swing').length;
+  test('움직임 줄이기이면 화면·본체·폰줄의 움직임 클래스가 하나도 없다', () => {
+    show({ style: all, reducedMotion: true });
+    expect(animated()).toBe(0);
+  });
+  test('움직임이 허락되면 폰줄이 흔들리고 화면 무늬가 움직인다', () => {
+    show({ style: all, reducedMotion: false });
+    expect(qa('.phone-charm-swing')).toHaveLength(1);
+    expect(qa('.style-sway').length).toBeGreaterThan(0);
+    expect(qa('.style-twinkle').length).toBeGreaterThan(0);
+  });
+  test('같은 항목이라도 움직임 줄이기와 아닐 때 모양(도형 수)은 같다', () => {
+    for (const screen of STYLE_IDS.screen) {
+      show({ style: { ...DEFAULT_PHONE_STYLE, screen }, reducedMotion: false });
+      const on = q('[data-testid="phone-screen-pattern"]')!.querySelectorAll('*').length;
+      show({ style: { ...DEFAULT_PHONE_STYLE, screen }, reducedMotion: true });
+      expect(q('[data-testid="phone-screen-pattern"]')!.querySelectorAll('*').length, screen).toBe(on);
+    }
+  });
+});
+
+describe('JewelstarPhone — 가벼움', () => {
+  test('가장 복잡한 조합이어도 도형 수가 일정 한도 안이다 (캐치 화면에서 매 프레임 그려도 무겁지 않다)', () => {
+    let max = 0;
+    for (const item of PHONE_CATALOG) {
+      show({ style: { ...DEFAULT_PHONE_STYLE, [item.kind]: item.id }, sparkle: true });
+      max = Math.max(max, qa('svg.jewelstar-phone *').length);
+    }
+    show({ style: { ...DEFAULT_PHONE_STYLE, body: 'galaxy', screen: 'starry', crown: 'flower', charm: 'bunny', sticker: 'flowers' }, sparkle: true });
+    max = Math.max(max, qa('svg.jewelstar-phone *').length);
+    expect(max).toBeLessThan(260);
   });
 });

@@ -521,22 +521,24 @@ describe('시즌 완성 축하 · 연속 별 · 폰 꾸미기 (컨트롤러)', (
     c.beginSeeking();
     return { c, ar };
   }
-  test('시즌을 모두 만나는 캐치에서 seasonComplete가 한 번만 켜지고, 저장된 폰에 보상이 있다', async () => {
+  test('시즌을 모두 만나는 캐치에서 seasonComplete가 한 번만 켜지지만, 폰 꾸미기는 더 열리지 않는다', async () => {
     const { c, ar } = await seekingWith([MOVIE1, 'hachuping', 'limeping', 'museping', 'takaping']);
     expect(c.getState().seasonComplete).toBeNull();
     expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
     c.debugSolveStep();
     await c.flush();
     expect(c.getState().seasonComplete).toBe('movie1');
-    expect(c.getState().save.phone.unlocked).toContain('ribbon:lavender');
+    expect(c.getState().save.phone.unlocked).not.toContain('ribbon:lavender');
+    expect(c.getState().styleUnlocked).toBeNull();
     // 다음 친구를 잡으면 축하는 사라진다 (한 번만)
     expect(c.dropBell(faceFriend(ar, 1), epoch(c))).toBe('revealed');
     expect(c.getState().seasonComplete).toBeNull();
   });
-  test('보상이 이미 열려 있으면 축하하지 않는다', async () => {
+  test('이미 완성한 시즌의 친구를 또 만나도 시즌 도장은 뜨지 않는다', async () => {
     const { c, ar } = await seekingWith([MOVIE1, 'hachuping', 'limeping', 'museping', 'takaping']);
     await (c as unknown as { update(fn: (s: any) => any): Promise<boolean> }).update((s) => ({
-      ...s, revision: s.revision + 1, phone: { ...s.phone, unlocked: [...s.phone.unlocked, 'ribbon:lavender'] },
+      ...s, revision: s.revision + 1,
+      friends: { ...s.friends, [MOVIE1]: { firstCaughtAt: 'T', friendshipPoints: 1, unlockedAppearanceIds: [content.characters.find((x) => x.id === MOVIE1)!.primaryAppearanceId], activeAppearanceId: content.characters.find((x) => x.id === MOVIE1)!.primaryAppearanceId } },
     }));
     expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
     c.debugSolveStep();
@@ -559,7 +561,7 @@ describe('시즌 완성 축하 · 연속 별 · 폰 꾸미기 (컨트롤러)', (
     await c.flush();
     expect(c.getState().app.pauseReason).toBe('save-failed');
     expect(c.getState().seasonComplete).toBeNull();
-    expect(c.getState().save.phone.unlocked).not.toContain('ribbon:lavender');
+    expect(c.getState().styleUnlocked).toBeNull();
   });
   test('연속 성공이 쌓이고 실패하면 0이 된다. 5가 되면 폰이 반짝인다', async () => {
     const { c, ar } = await seekingWith(IDS);
@@ -595,10 +597,10 @@ describe('시즌 완성 축하 · 연속 별 · 폰 꾸미기 (컨트롤러)', (
     );
     expect(c.getState().save.phone.gem).toBe('pink');
     await (c as unknown as { update(fn: (s: any) => any): Promise<boolean> }).update((s) => ({
-      ...s, revision: s.revision + 1, phone: { ...s.phone, unlocked: [...s.phone.unlocked, 'gem:mint'] },
+      ...s, revision: s.revision + 1, phone: { ...s.phone, unlocked: [...s.phone.unlocked, 'gem:mint', 'crown:cat'] },
     }));
-    await c.selectPhoneStyle({ gem: 'mint' });
-    expect(c.getState().save.phone.gem).toBe('mint');
+    await c.selectPhoneStyle({ gem: 'mint', crown: 'cat' });
+    expect(c.getState().save.phone).toMatchObject({ gem: 'mint', crown: 'cat' });
     const rev = c.getState().save.revision;
     await c.selectPhoneStyle({ gem: 'mint' }); // 이미 그 색: 저장하지 않는다
     expect(c.getState().save.revision).toBe(rev);
@@ -751,7 +753,77 @@ describe('최종 리뷰 반영 — 겹친 그림자·다시 숨기기·안내 �
     repo.fail = false;
     await c.retrySave();
     await c.flush();
-    expect(c.getState().save.phone.unlocked).toContain('ribbon:lavender');
     expect(c.getState().seasonComplete).toBe('movie1');
+  });
+});
+
+describe('폰 꾸미기 해금 축하 (styleUnlocked)', () => {
+  const fiveNew = ['teureoping', 'hachuping', 'limeping', 'museping', 'takaping'];
+  /** 이미 친구 n마리를 만난 저장에서 시작해 fiveNew를 숨기고 찾는 단계까지 간다 */
+  async function seekingWithMet(met: number, over: Partial<ControllerDeps> = {}) {
+    const { c, ar } = await mk(over);
+    const have = content.characters.filter((x) => !fiveNew.includes(x.id)).slice(0, met);
+    await (c as unknown as { update(fn: (s: any) => any): Promise<boolean> }).update((s) => ({
+      ...s, revision: s.revision + 1,
+      friends: Object.fromEntries(have.map((x) => [x.id, { firstCaughtAt: 'T', friendshipPoints: 1, unlockedAppearanceIds: [x.primaryAppearanceId], activeAppearanceId: x.primaryAppearanceId }])),
+    }));
+    await c.startHuntRound(root());
+    await rigRun(c, fiveNew);
+    fiveNew.forEach((_, i) => { ar.surface = [i * 1.2, 0, -3]; c.hideHere(); });
+    c.beginSeeking();
+    return { c, ar };
+  }
+  const catchOne = async (c: GameController, ar: FakeAR, i: number) => {
+    expect(c.dropBell(faceFriend(ar, i), epoch(c))).toBe('revealed');
+    c.debugSolveStep();
+    await c.flush();
+  };
+  test('5번째 새 친구를 만나는 캐치에서 첫 꾸미기가 열리고 저장되며 styleUnlocked가 켜진다', async () => {
+    const { c, ar } = await seekingWithMet(4);
+    expect(c.getState().styleUnlocked).toBeNull();
+    await catchOne(c, ar, 0);
+    const opened = c.getState().styleUnlocked!;
+    expect(opened).toHaveLength(1);
+    expect(c.getState().save.phone.unlocked).toContain(`${opened[0]!.kind}:${opened[0]!.id}`);
+    expect(opened[0]!.nameKo).not.toBe('');
+  });
+  test('4마리째까지는 켜지지 않는다', async () => {
+    const { c, ar } = await seekingWithMet(2);
+    await catchOne(c, ar, 0);
+    await catchOne(c, ar, 1);
+    expect(c.getState().styleUnlocked).toBeNull();
+  });
+  test('다음 만남이 시작되면 사라지고, 몇 초 뒤에도 저절로 사라진다', async () => {
+    const { c, ar } = await seekingWithMet(4);
+    await catchOne(c, ar, 0);
+    expect(c.getState().styleUnlocked).not.toBeNull();
+    for (let i = 0; i < 40; i++) c.tick(50);
+    expect(c.getState().styleUnlocked).not.toBeNull();
+    for (let i = 0; i < 80; i++) c.tick(50);
+    expect(c.getState().styleUnlocked).toBeNull();
+    const again = await seekingWithMet(4);
+    await catchOne(again.c, again.ar, 0);
+    expect(again.c.dropBell(faceFriend(again.ar, 1), epoch(again.c))).toBe('revealed');
+    expect(again.c.getState().styleUnlocked).toBeNull();
+  });
+  test('저장이 실패하면 보여 주지 않고, 다시 저장에 성공하면 뜬다', async () => {
+    class Flaky extends MemoryRepository {
+      fail = false;
+      async commit(next: Parameters<MemoryRepository['commit']>[0]) {
+        if (this.fail && Object.keys(next.friends).length > 4) throw new Error('quota');
+        return super.commit(next);
+      }
+    }
+    const repo = new Flaky(content);
+    const { c, ar } = await seekingWithMet(4, { repo });
+    expect(c.dropBell(faceFriend(ar, 0), epoch(c))).toBe('revealed');
+    repo.fail = true;
+    c.debugSolveStep();
+    await c.flush();
+    expect(c.getState().styleUnlocked).toBeNull();
+    repo.fail = false;
+    await c.retrySave();
+    await c.flush();
+    expect(c.getState().styleUnlocked).toHaveLength(1);
   });
 });
