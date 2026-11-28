@@ -43,7 +43,7 @@ export function depthZ(yPct: number): number {
 const at = (xPct: number, yPct: number): Anchor => ({ xPct, yPct, scale: depthScale(yPct) });
 
 /** 친구 3칸: 왼쪽에서 오른쪽 순서로 앞쪽 잔디에 선다 (가운데 친구는 돌길 위) */
-export const FRIEND_ANCHORS: readonly Anchor[] = [at(22, 91), at(50, 94), at(78, 91)];
+export const FRIEND_ANCHORS: readonly Anchor[] = [at(27, 91), at(50, 94), at(73, 91)];
 
 export interface Stroll {
   /** 좌우로 거니는 폭(풍경 폭의 퍼센트) */
@@ -62,7 +62,7 @@ export const FRIEND_STROLL: readonly Stroll[] = [
 ];
 
 /** 장식 6칸: 울타리 바로 뒤 둘, 울타리 앞 둘, 가까운 잔디 둘 */
-export const DECO_ANCHORS: readonly Anchor[] = [at(18, 54), at(83, 55), at(30, 67), at(70, 68), at(13, 79), at(87, 80)];
+export const DECO_ANCHORS: readonly Anchor[] = [at(15, 53), at(85, 54), at(37, 66), at(64, 67), at(11, 77), at(89, 78)];
 
 /** 구불구불한 돌길의 가운데 x. 앞(아래)에서 가운데, 먼 쪽에서 왼쪽으로 휜다 */
 export function pathCenterX(yPct: number): number {
@@ -87,8 +87,8 @@ export interface FlowerSpot extends Anchor {
 const flower = (x: number, y: number, hue: number): FlowerSpot => ({ ...at(x, y), hue });
 /** 꽃밭 자리. 풍성함이 커질수록 이 순서로 하나씩 더 핀다. 좌우가 번갈아 채워지게 늘어놓았다 */
 export const FLOWER_SPOTS: readonly FlowerSpot[] = [
-  flower(15, 73, 0), flower(83, 71, 1), flower(25, 75, 2), flower(73, 73, 3),
-  flower(20, 71.5, 1), flower(78, 70, 0), flower(6, 90, 3), flower(94, 91, 2),
+  flower(22, 76, 0), flower(80, 73.5, 1), flower(5, 76, 2), flower(95, 74, 3),
+  flower(18, 71.5, 1), flower(74, 71, 0), flower(7, 92, 3), flower(93, 93, 2),
   flower(36, 80, 0), flower(67, 79, 1), flower(9, 63, 1), flower(92, 62, 0),
   flower(30, 97, 2), flower(71, 98, 3),
 ];
@@ -110,7 +110,7 @@ export interface TreeSpot extends Anchor {
 
 const tree = (x: number, y: number, kind: TreeSpot['kind']): TreeSpot => ({ ...at(x, y), kind });
 /** 언덕 위 나무와 덤불 자리. 첫 번째가 가장 큰 나무 */
-export const TREE_SPOTS: readonly TreeSpot[] = [tree(6, 43, 'tree'), tree(94, 43, 'tree'), tree(34, 41, 'tree'), tree(68, 39, 'bush'), tree(52, 40, 'bush')];
+export const TREE_SPOTS: readonly TreeSpot[] = [tree(9, 43, 'tree'), tree(91, 43, 'tree'), tree(34, 41, 'tree'), tree(68, 39, 'bush'), tree(52, 40, 'bush')];
 
 export interface Flight {
   xPct: number;
@@ -189,7 +189,7 @@ export const STAR_SPOTS: readonly Star[] = Array.from({ length: 22 }, (_, i) => 
 }));
 
 /** 풍경 속 그림 종류마다 한 변의 기준 크기(풍경 폭의 비율). 실제 크기는 깊이(scale)를 곱해 얻는다 */
-export const ENTITY_SIZE = { friend: 0.25, decoration: 0.22, tree: 0.38, bush: 0.2, flower: 0.1, butterfly: 0.07 } as const;
+export const ENTITY_SIZE = { friend: 0.24, decoration: 0.22, tree: 0.38, bush: 0.2, flower: 0.1, butterfly: 0.07 } as const;
 export type EntityKind = keyof typeof ENTITY_SIZE;
 
 /** 그림 한 변의 길이(풍경 폭의 퍼센트). 화면은 크기를 따로 정하지 않고 이 함수를 읽는다 */

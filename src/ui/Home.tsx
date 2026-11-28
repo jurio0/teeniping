@@ -4,6 +4,7 @@ import { ArRequired } from './ArRequired';
 import { CharacterSprite } from '../render/CharacterSprite';
 import { useApp, useUi } from '../app/store';
 import { GearIcon } from './icons';
+import { GardenScene } from './GardenScene';
 
 const HOLD_MS = 2000;
 const HINT_MS = 2000;
@@ -158,13 +159,9 @@ export function Home({ onParent }: { onParent: () => void }) {
         {first ? (
           <CharacterSprite appearance={hachu} nameKo="하츄핑" heightPx={180} />
         ) : (
-          <div className="garden-preview" aria-label="내 정원">
-            {placed.length === 0 && <p className="sub">정원에서 친구를 기다려요</p>}
-            {placed.map((id) => {
-              const ch = content.characters.find((c) => c.id === id)!;
-              const a = content.appearances.find((x) => x.id === (ui.save.friends[id]?.activeAppearanceId ?? ch.primaryAppearanceId)) ?? null;
-              return <CharacterSprite key={id} appearance={a} nameKo={ch.nameKo} heightPx={110} />;
-            })}
+          <div className="garden-preview" aria-label="내 정원" data-testid="garden-preview">
+            <GardenScene save={ui.save} content={content} compact />
+            {placed.length === 0 && <p className="garden-preview-note sub">정원에서 친구를 기다려요</p>}
           </div>
         )}
       </div>

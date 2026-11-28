@@ -1,16 +1,21 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAdjacentPairTap, storage } from '../core/garden';
 import { reactionLevel } from '../core/progression';
 import type { SaveV1 } from '../core/types';
 import { CharacterSprite } from '../render/CharacterSprite';
 import { useApp, useUi } from '../app/store';
-import { HeartIcon, StarIcon } from './icons';
 import { DecorationArt } from './decorationArt';
+import { GardenScene, appearanceOf, type SceneInteraction } from './GardenScene';
 import { GearButton } from './Home';
 
 type Selected = { kind: 'decoration'; id: string } | { kind: 'friend'; id: string } | null;
 
 const GREETING: Record<number, string> = { 0: '', 1: '안녕!', 2: '안녕! 반가워!', 3: '우리 최고의 친구야!' };
+
+const HEARTS_MS = 1500;
+const SPARKLE_MS = 850;
+const DECO_POP_MS = 1500;
+const WIGGLE_MS = 1000;
 
 export function Garden({ onParent }: { onParent: () => void }) {
   const { controller, content, audio } = useApp();
@@ -19,9 +24,30 @@ export function Garden({ onParent }: { onParent: () => void }) {
   const [selected, setSelected] = useState<Selected>(null);
   const [undo, setUndo] = useState<SaveV1['garden'] | null>(null);
   const [viewOnly, setViewOnly] = useState(false);
-  const [bubble, setBubble] = useState<{ slot: number; text: string; level: number } | null>(null);
+  const [bubble, setBubble] = useState<SceneInteraction['bubble']>(null);
   const [wiggle, setWiggle] = useState<number[]>([]);
+  const [hop, setHop] = useState<SceneInteraction['hop']>(null);
+  const [hearts, setHearts] = useState<SceneInteraction['hearts']>([]);
+  const [decoPop, setDecoPop] = useState<SceneInteraction['decoPop']>(null);
+  const [sparkles, setSparkles] = useState<SceneInteraction['sparkles']>([]);
   const lastTap = useRef<{ slot: number; at: number } | null>(null);
+  const keySeq = useRef(0);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+
+  const later = useCallback((fn: () => void, ms: number) => {
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      fn();
+    }, ms);
+    timers.current.add(t);
+  }, []);
+  useEffect(() => {
+    const live = timers.current;
+    return () => {
+      for (const t of live) clearTimeout(t);
+      live.clear();
+    };
+  }, []);
 
   const owned = storage(save);
   const friends = Object.keys(save.friends);
@@ -36,96 +62,72 @@ export function Garden({ onParent }: { onParent: () => void }) {
     setSelected(null);
   }
 
-  function tapFriend(slot: number, id: string): void {
+  function greet(slot: number): void {
+    const id = save.garden.friendSlots[slot];
+    const ch = id ? content.characters.find((c) => c.id === id) : null;
+    if (!id || !ch) return;
     const level = reactionLevel(save.friends[id]?.friendshipPoints ?? 0);
-    const ch = content.characters.find((c) => c.id === id)!;
+    const key = ++keySeq.current;
     setBubble({ slot, text: GREETING[level] || '안녕!', level });
+    setHop({ key, slot });
+    setHearts((h) => [...h.slice(-2), { key, slot, count: Math.max(1, level) }]);
     void audio.playCue(ch.nameCueId);
     const now = Date.now();
     if (isAdjacentPairTap(lastTap.current, { slot, at: now })) {
-      setWiggle([lastTap.current!.slot, slot]);
-      setTimeout(() => setWiggle([]), 1000);
+      const pair = [lastTap.current!.slot, slot];
+      setWiggle(pair);
+      later(() => setWiggle([]), WIGGLE_MS);
     }
     lastTap.current = { slot, at: now };
-    setTimeout(() => setBubble((b) => (b && b.slot === slot ? null : b)), level >= 3 ? 1500 : 1200);
+    later(() => setBubble((b) => (b && b.slot === slot ? null : b)), level >= 3 ? 1500 : 1200);
+    later(() => setHearts((h) => h.filter((x) => x.key !== key)), HEARTS_MS);
   }
 
-  const bg = save.garden.backgroundWorldId;
-  const worldName = content.worlds.find((w) => w.id === bg)?.nameKo ?? '';
+  function tapFriend(slot: number): void {
+    if (selected?.kind === 'friend') void placeHere('friend', slot);
+    else greet(slot);
+  }
+
+  function tapDeco(slot: number): void {
+    if (selected?.kind === 'decoration') return void placeHere('decoration', slot);
+    if (!save.garden.decorationSlots[slot]) return;
+    const key = ++keySeq.current;
+    setDecoPop({ key, slot });
+    audio.sfx('pop');
+    later(() => setDecoPop((p) => (p && p.key === key ? null : p)), DECO_POP_MS);
+  }
+
+  function tapLawn(x: number, y: number): void {
+    const key = ++keySeq.current;
+    setSparkles((s) => [...s.slice(-3), { key, x, y }]);
+    audio.sfx('pop');
+    later(() => setSparkles((s) => s.filter((p) => p.key !== key)), SPARKLE_MS);
+  }
+
+  const interact: SceneInteraction = {
+    targetKind: selected?.kind ?? null,
+    editing: selected !== null,
+    bubble,
+    wiggle,
+    hop,
+    hearts,
+    decoPop,
+    sparkles,
+    onFriend: tapFriend,
+    onDeco: tapDeco,
+    onLawn: tapLawn,
+  };
 
   return (
     <div className={`screen garden-screen${viewOnly ? ' garden-view-only' : ''}`} data-testid="garden" onClick={(e) => e.target === e.currentTarget && setSelected(null)}>
       <GearButton onOpen={onParent} />
       <h1 className="title">내 정원</h1>
-      <p className="sub">{worldName}</p>
 
-      <div className="garden-stage" data-world={bg} data-testid="garden-stage">
-        {save.garden.friendSlots.map((id, slot) => {
-          const ch = id ? content.characters.find((c) => c.id === id) : null;
-          const a = ch ? (content.appearances.find((x) => x.id === (save.friends[ch.id]?.activeAppearanceId ?? ch.primaryAppearanceId)) ?? null) : null;
-          const target = selected?.kind === 'friend';
-          return (
-            <button
-              key={slot}
-              type="button"
-              className={`slot${wiggle.includes(slot) ? ' pair-wiggle' : ''}`}
-              data-testid={`friend-slot-${slot}`}
-              data-target={target}
-              aria-label={ch ? `${ch.nameKo}` : '친구 자리'}
-              onClick={() => (target ? void placeHere('friend', slot) : ch ? tapFriend(slot, ch.id) : undefined)}
-            >
-              {ch ? <CharacterSprite appearance={a} nameKo={ch.nameKo} heightPx={84} className={bubble?.slot === slot ? 'friend-bounce' : ''} /> : <HeartIcon style={{ width: 28, height: 28, opacity: 0.3 }} />}
-              {bubble?.slot === slot && (
-                <span className="sub" data-testid="greeting" data-level={bubble.level} role="status">
-                  {bubble.text}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <GardenScene save={save} content={content} interact={interact} />
 
-      <div className="garden-stage deco-stage" data-testid="deco-stage" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-        {save.garden.decorationSlots.map((id, slot) => {
-          const target = selected?.kind === 'decoration';
-          return (
-            <button
-              key={slot}
-              type="button"
-              className="slot"
-              data-testid={`deco-slot-${slot}`}
-              data-target={target}
-              aria-label={id ? decoName(id) : '장식 자리'}
-              onClick={() => target && void placeHere('decoration', slot)}
-            >
-              {id ? (
-                <DecorationArt id={id} size={64} animate={!save.settings.reducedMotion} />
-              ) : (
-                <StarIcon style={{ width: 28, height: 28, opacity: 0.3 }} />
-              )}
-              {id && <span className="sub">{decoName(id)}</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="editor">
-        <h2 className="sub" style={{ fontWeight: 800 }}>{selected ? '빛나는 자리를 눌러 줘' : '꾸미기'}</h2>
-        <div className="reward-grid" data-testid="inventory">
-          {owned.map((id) => (
-            <button key={id} type="button" className="reward-option" aria-pressed={selected?.kind === 'decoration' && selected.id === id} data-testid={`inv-${id}`} onClick={() => setSelected({ kind: 'decoration', id })}>
-              <DecorationArt id={id} size={56} />
-              <span>{decoName(id)}</span>
-            </button>
-          ))}
-          {unplacedFriends.map((id) => (
-            <button key={id} type="button" className="reward-option" aria-pressed={selected?.kind === 'friend' && selected.id === id} data-testid={`inv-friend-${id}`} onClick={() => setSelected({ kind: 'friend', id })}>
-              {content.characters.find((c) => c.id === id)?.nameKo}
-            </button>
-          ))}
-          {owned.length === 0 && unplacedFriends.length === 0 && <p className="sub">보관함이 비어 있어요</p>}
-        </div>
-        <div className="row" style={{ marginTop: 12 }}>
+      <div className="g-editor editor">
+        <div className="g-editor-head">
+          <h2>{selected ? '빛나는 자리를 눌러 줘' : '꾸미기'}</h2>
           {selected && (
             <button type="button" className="btn" data-testid="cancel-select" onClick={() => setSelected(null)}>
               취소
@@ -143,14 +145,31 @@ export function Garden({ onParent }: { onParent: () => void }) {
             되돌리기
           </button>
         </div>
+        <div className="g-inv" data-testid="inventory">
+          {owned.map((id) => (
+            <button key={id} type="button" className="g-inv-item" aria-pressed={selected?.kind === 'decoration' && selected.id === id} data-testid={`inv-${id}`} onClick={() => setSelected({ kind: 'decoration', id })}>
+              <DecorationArt id={id} size={56} />
+              <span>{decoName(id)}</span>
+            </button>
+          ))}
+          {unplacedFriends.map((id) => {
+            const ch = content.characters.find((c) => c.id === id);
+            return (
+              <button key={id} type="button" className="g-inv-item" aria-label={ch?.nameKo ?? id} aria-pressed={selected?.kind === 'friend' && selected.id === id} data-testid={`inv-friend-${id}`} onClick={() => setSelected({ kind: 'friend', id })}>
+                <span className="g-inv-face">{ch && <CharacterSprite appearance={appearanceOf(save, content, id)} nameKo={ch.nameKo} heightPx={64} />}</span>
+              </button>
+            );
+          })}
+          {save.petals >= 3 && (
+            <button type="button" className="g-inv-item soft" data-testid="redeem" onClick={() => void controller.startPetalRedemption()}>
+              <span>장식</span>
+              <span>고르기</span>
+            </button>
+          )}
+          {owned.length === 0 && unplacedFriends.length === 0 && save.petals < 3 && <p className="sub g-inv-empty">보관함이 비어 있어요</p>}
+        </div>
       </div>
 
-      {save.petals >= 3 && (
-        <button type="button" className="btn btn-soft" data-testid="redeem" onClick={() => void controller.startPetalRedemption()}>
-          장식 고르기
-        </button>
-      )}
-      <div className="spacer" />
       <div className="row">
         <button type="button" className="btn" data-testid="view-toggle" onClick={() => setViewOnly((v) => !v)}>
           {viewOnly ? '꾸미기' : '정원 보기'}

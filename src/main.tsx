@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/screens.css';
+import './styles/garden.css';
 import { App } from './app/App';
 import { createFrameLoop } from './app/frameLoop';
 import { GameController } from './app/GameController';
