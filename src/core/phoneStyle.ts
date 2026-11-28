@@ -52,6 +52,9 @@ export interface StyleItem {
   nameKo: string;
 }
 
+/** 아이가 읽는 항목 이름 (기본 항목 포함) */
+export const styleNameKo = (kind: StyleKind, id: string): string => (Object.hasOwn(ITEM_NAMES[kind], id) ? (ITEM_NAMES[kind] as Record<string, string>)[id]! : id);
+
 export const styleItemId = (kind: StyleKind, id: string): string => `${kind}:${id}`;
 
 export function defaultPhoneSave(): PhoneSave {

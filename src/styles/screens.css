@@ -361,20 +361,61 @@
 .catch-hud .new-friend-stamp { position: static; }
 
 /* ───── 폰 꾸미기 ───── */
-.phone-style-screen { align-items: center; gap: 6px; overflow-y: auto; }
-.phone-style-screen .title { margin: 0; font-size: 28px; }
-.style-preview { display: grid; place-items: center; padding: 2px 0 0; }
-.style-group { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.style-heading { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 20px; font-weight: 800; color: var(--ink); }
-.style-heading-icon { width: 26px; height: 26px; color: var(--pink); }
-.style-row { display: grid; grid-template-columns: repeat(3, var(--touch-min)); justify-content: center; gap: 8px; }
-.style-swatch { position: relative; width: var(--touch-min); height: var(--touch-min); min-width: var(--touch-min); min-height: var(--touch-min); flex: none; display: grid; place-items: center; border-radius: 20px; border: 3px solid transparent; background: var(--hud); box-shadow: var(--shadow-toy); padding: 0; font-family: var(--font); color: var(--ink); cursor: pointer; }
-.style-swatch .style-dot { width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12); }
-.style-swatch.chosen { border-color: var(--pink-deep); background: #fff0f6; }
-.style-swatch.locked { background: #ece6f5; cursor: default; }
-.style-swatch.locked .style-dot { opacity: 0.4; filter: grayscale(0.4); }
-.style-swatch .style-lock { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; }
-.style-swatch .style-season { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 11px; font-weight: 800; color: #5d4a7c; text-align: center; line-height: 1; }
+.phone-style-screen { align-items: stretch; gap: 8px; overflow: hidden; padding-top: calc(var(--safe-top) + 8px); padding-bottom: calc(var(--safe-bottom) + 8px); }
+.style-head { display: flex; align-items: center; gap: 10px; flex: none; }
+.style-head .title { margin: 0; flex: 1; font-size: 26px; text-align: left; }
+.style-progress { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 20px; background: #fff7d8; border: 3px solid #e8a82e; color: #8a4b12; }
+.style-progress-text { display: grid; gap: 2px; min-width: 0; }
+.style-progress-friends { display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 800; }
+.style-progress-heart { width: 18px; height: 18px; color: #f58ab5; }
+.style-progress-next { font-size: 20px; font-weight: 900; line-height: 1.15; color: #c0436f; }
+.style-progress-next.done { display: flex; align-items: center; gap: 6px; font-size: 18px; }
+.style-progress-star { width: 24px; height: 24px; color: #f6c85a; flex: none; }
+.style-pips { display: flex; gap: 3px; }
+.style-pip { width: 18px; height: 18px; color: #e9dcb8; }
+.style-pip.on { color: #f6c85a; }
+.style-progress-gift { flex: none; opacity: 0.55; filter: grayscale(0.3); }
+.style-progress-gift .jewelstar-phone { filter: none; }
+.style-preview { flex: none; display: grid; place-items: center; padding: 0; }
+.style-tabs { flex: none; display: grid; grid-template-columns: repeat(7, minmax(var(--touch-min), 1fr)); gap: 4px; }
+.style-tab { min-width: var(--touch-min); min-height: var(--touch-min); display: grid; place-items: center; align-content: center; gap: 0; padding: 2px 0; border-radius: 16px; border: 3px solid transparent; background: var(--hud); box-shadow: var(--shadow-toy); font-family: var(--font); color: var(--ink); cursor: pointer; }
+.style-tab.selected { border-color: var(--pink-deep); background: #fff0f6; }
+.style-tab-icon svg { display: block; width: 28px; height: 28px; color: var(--pink); }
+.style-tab-label { font-size: 12px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.style-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 6px; }
+.style-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.style-item { position: relative; min-width: var(--touch-min); min-height: var(--touch-min); display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 4px 6px; border-radius: 20px; border: 3px solid transparent; background: var(--hud); box-shadow: var(--shadow-toy); font-family: var(--font); color: var(--ink); cursor: pointer; }
+.style-item.chosen { border-color: var(--pink-deep); background: #fff0f6; }
+.style-item.locked { background: #ece6f5; cursor: default; }
+.style-thumb { position: relative; display: grid; place-items: center; }
+.style-thumb .jewelstar-phone { filter: none; }
+.style-item.locked .style-thumb .jewelstar-phone { opacity: 0.45; filter: grayscale(0.5); }
+.style-item .style-lock { position: absolute; right: -6px; top: 4px; width: 26px; height: 26px; }
+.style-item-name { font-size: 14px; font-weight: 800; line-height: 1.15; text-align: center; word-break: keep-all; }
+.style-item.locked .style-item-name { color: #5d4a7c; }
+
+/* 꾸미기 그림의 움직임. 움직임 줄이기이면 phoneArt가 클래스를 붙이지 않는다 */
+.jewelstar-phone .style-twinkle { transform-box: fill-box; transform-origin: 50% 50%; animation: style-twinkle 1.6s ease-in-out infinite alternate; }
+.jewelstar-phone .style-sway { animation: style-sway 3.2s ease-in-out infinite alternate; }
+.jewelstar-phone .style-rise { animation: style-rise 3.4s ease-in infinite; }
+.jewelstar-phone .phone-charm-swing { transform-origin: 0 0; transform-box: view-box; animation: charm-swing 2.4s ease-in-out infinite alternate; }
+@keyframes style-twinkle { from { opacity: 0.35; transform: scale(0.7); } to { opacity: 1; transform: scale(1.15); } }
+@keyframes style-sway { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+@keyframes style-rise { 0% { transform: translateY(0); opacity: 0.8; } 100% { transform: translateY(-14px); opacity: 0; } }
+@keyframes charm-swing { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+[data-reduced-motion='true'] .jewelstar-phone .style-twinkle,
+[data-reduced-motion='true'] .jewelstar-phone .style-sway,
+[data-reduced-motion='true'] .jewelstar-phone .style-rise,
+[data-reduced-motion='true'] .jewelstar-phone .phone-charm-swing { animation: none; }
+
+/* ───── 새 꾸미기 도장 ───── */
+.style-stamp { position: fixed; z-index: 40; left: 50%; top: 22%; transform: translateX(-50%) rotate(3deg); pointer-events: none; display: flex; align-items: center; gap: 12px; padding: 12px 22px 12px 16px; border-radius: 26px; background: #fff0f8; border: 4px solid #f58ab5; color: #8a2f5a; box-shadow: 0 8px 0 rgba(140, 50, 90, 0.22); font-weight: 900; }
+.style-stamp .jewelstar-phone { flex: none; filter: none; }
+.style-stamp-text { display: grid; gap: 2px; }
+.style-stamp-title { font-size: 26px; line-height: 1.1; color: #c0436f; }
+.style-stamp-name { font-size: 22px; line-height: 1.15; }
+.style-stamp.animate { animation: style-stamp-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes style-stamp-pop { from { opacity: 0; transform: translateX(-50%) rotate(12deg) scale(1.7); } to { opacity: 1; transform: translateX(-50%) rotate(3deg) scale(1); } }
 
 /* ───── 시즌 완성 도장 ───── */
 .season-stamp { position: fixed; z-index: 40; left: 50%; top: 30%; transform: translateX(-50%) rotate(-4deg); pointer-events: none; display: grid; justify-items: center; gap: 2px; padding: 14px 26px 12px; border-radius: 26px; background: #fff7d8; border: 4px solid #e8a82e; color: #8a4b12; box-shadow: 0 8px 0 rgba(140, 90, 30, 0.25); font-weight: 900; }
@@ -397,7 +438,6 @@
 .season-banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 18px; background: #fff7d8; border: 3px solid #e8a82e; color: #8a4b12; font-weight: 800; flex: none; }
 .season-banner .season-banner-star { width: 26px; height: 26px; color: #f6c85a; flex: none; }
 .season-banner .season-banner-text { flex: 1; font-size: 16px; line-height: 1.2; word-break: keep-all; }
-.season-banner .jewelstar-phone { flex: none; filter: none; }
 .season-banner.animate { animation: banner-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 @keyframes banner-pop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 

@@ -2,10 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CharacterSprite } from '../render/CharacterSprite';
 import { collectionProgress, isSeasonComplete } from '../core/collection';
 import { SEASON_IDS, SEASON_NAME_KO, type SeasonId } from '../content/roster';
-import { SEASON_STYLE } from '../core/phoneStyle';
 import type { CharacterDef, SourceGrade } from '../core/types';
 import { useApp, useUi } from '../app/store';
-import { JewelstarPhone } from './JewelstarPhone';
 import { StarIcon } from './icons';
 import { useWindowedGrid } from './useWindowedGrid';
 
@@ -160,20 +158,15 @@ export function Collection() {
   );
 }
 
-/** 시즌 완성 띠: 별 + 이름 + 열린 폰 꾸미기 미리보기 */
+/** 시즌 완성 띠: 별 + 이름 */
 function SeasonBanner({ season }: { season: SeasonId }) {
   const ui = useUi();
-  const reward = SEASON_STYLE[season];
   const reduced = ui.save.settings.reducedMotion;
-  const style = {
-    gem: reward.kind === 'gem' ? (reward.id as typeof ui.save.phone.gem) : ui.save.phone.gem,
-    ribbon: reward.kind === 'ribbon' ? (reward.id as typeof ui.save.phone.ribbon) : ui.save.phone.ribbon,
-  };
   return (
     <div className={`season-banner${reduced ? '' : ' animate'}`} data-testid="season-complete-banner" role="status">
       <StarIcon className="season-banner-star" />
       <span className="season-banner-text">{SEASON_NAME_KO[season]} 친구를 모두 만났어요!</span>
-      <JewelstarPhone strength={0} ringId={0} faces={[null, null, null, null, null]} style={style} reducedMotion={reduced} widthPx={44} />
+      <StarIcon className="season-banner-star" />
     </div>
   );
 }

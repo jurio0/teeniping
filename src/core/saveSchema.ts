@@ -63,16 +63,21 @@ export function migrateSave(raw: unknown, content?: GameContent): unknown {
   }
   if (r.phone === undefined) r = { ...r, phone: defaultPhoneSave() };
   if (content) r = dropUnknownFriends(r, content);
-  return { ...r, phone: migratePhone(r.phone, isRec(r.friends) ? Object.keys(r.friends).length : 0) };
+  const phone = migratePhone(r.phone, isRec(r.friends) ? Object.keys(r.friends).length : 0);
+  return phone === r.phone ? r : { ...r, phone };
 }
 
 /** 옛 폰에 없는 종류를 기본으로 채우고 친구 수만큼 연다. 모양이 이상한 phone은 건드리지 않아 validateSave가 거부한다 */
 function migratePhone(raw: unknown, metFriends: number): unknown {
   if (!isRec(raw) || !Array.isArray(raw.unlocked) || !raw.unlocked.every((u) => typeof u === 'string')) return raw;
   const missing = STYLE_KINDS.filter((k) => raw[k] === undefined);
-  const filled: Record<string, unknown> = { ...raw };
-  for (const k of missing) filled[k] = DEFAULT_PHONE_STYLE[k];
-  filled.unlocked = [...raw.unlocked, ...missing.map((k) => styleItemId(k, DEFAULT_PHONE_STYLE[k])).filter((key) => !(raw.unlocked as string[]).includes(key))];
+  const owned = raw.unlocked as string[];
+  // 기본 항목은 옛 저장에 없던 새 종류만 채운다. 옛 종류의 기본이 빠진 저장은 손상이므로 validateSave가 거부한다
+  const defaults = missing.map((k) => styleItemId(k, DEFAULT_PHONE_STYLE[k])).filter((key) => !owned.includes(key));
+  const filled: Record<string, unknown> =
+    missing.length === 0
+      ? raw
+      : { ...raw, ...Object.fromEntries(missing.map((k) => [k, DEFAULT_PHONE_STYLE[k]])), unlocked: [...owned, ...defaults] };
   // 선택 필드가 문자열이 아니면 손상이므로 해금을 건드리지 않고 validateSave가 거부하게 둔다
   return isKnownPhoneShape(filled) ? unlockMilestones(filled, metFriends) : filled;
 }
