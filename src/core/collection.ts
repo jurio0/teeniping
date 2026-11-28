@@ -1,5 +1,4 @@
 import { SEASON_IDS, type SeasonId } from '../content/roster';
-import { unlockSeasonReward } from './phoneStyle';
 import type { GameContent, SaveV1 } from './types';
 
 export interface CollectionProgress {
@@ -42,15 +41,9 @@ export function isSeasonComplete(content: GameContent, save: SaveV1, season: Sea
 }
 
 /**
- * 이번 캐치로 새로 완성된 시즌 (before에는 보상이 없었고 after에는 있는 시즌). 축하 연출용이고 저장하지 않는다.
- * 여러 시즌이 한꺼번에 열릴 수는 없지만(캐치는 한 마리) 방어적으로 첫 번째만 돌려준다.
+ * 이번 캐치로 새로 완성된 시즌 (before에서는 미완성이고 after에서는 완성). 축하 연출용이고 저장하지 않는다.
+ * 캐치는 한 마리씩이라 한꺼번에 여러 시즌이 완성될 수는 없지만 방어적으로 첫 번째만 돌려준다.
  */
-export function newlyUnlockedSeason(before: SaveV1, after: SaveV1): SeasonId | null {
-  for (const id of SEASON_IDS) {
-    if (unlockSeasonReward(before.phone, id) !== before.phone) {
-      // before에 이 시즌 보상이 없었다: after에 생겼으면 새로 완성
-      if (unlockSeasonReward(after.phone, id) === after.phone) return id;
-    }
-  }
-  return null;
+export function newlyUnlockedSeason(content: GameContent, before: SaveV1, after: SaveV1): SeasonId | null {
+  return SEASON_IDS.find((id) => !isSeasonComplete(content, before, id) && isSeasonComplete(content, after, id)) ?? null;
 }

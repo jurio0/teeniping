@@ -1,5 +1,5 @@
 import { initialSkillState } from './difficulty';
-import { GEM_IDS, RIBBON_IDS, defaultPhoneSave, styleItemId } from './phoneStyle';
+import { DEFAULT_PHONE_STYLE, STYLE_IDS, STYLE_KINDS, defaultPhoneSave, styleItemId, unlockMilestones, type PhoneSave } from './phoneStyle';
 import type { GameContent, MiniGameId, SaveV1 } from './types';
 
 export const MAX_IMPORT_BYTES = 1048576;
@@ -52,6 +52,8 @@ export function createDefaultSave(nowIso: string, content: GameContent): SaveV1 
  *   걷어내는 곳: friends, garden.friendSlots(해당 칸을 비움), favoriteCharacterId(null), recentEncounters,
  *   그리고 옛 친구가 슬롯에 든 activeRun(전체를 버리고, 그 판이 낳은 pendingReward도 버린다).
  *   꽃잎·장식·설정·단계 등 나머지는 그대로 둔다.
+ * - 폰 꾸미기: phone이 없으면 기본값, 있으면 없는 종류를 기본으로 채우고, 이미 만난 친구 수만큼 해금을 적용한다.
+ *   옛 시즌 보상으로 열려 있던 항목은 그대로 남는다.
  */
 export function migrateSave(raw: unknown, content?: GameContent): unknown {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
@@ -60,7 +62,27 @@ export function migrateSave(raw: unknown, content?: GameContent): unknown {
     r = { ...r, huntLevel: r.huntLevel ?? 1, huntRoundsCompleted: r.huntRoundsCompleted ?? 0 };
   }
   if (r.phone === undefined) r = { ...r, phone: defaultPhoneSave() };
-  return content ? dropUnknownFriends(r, content) : r;
+  if (content) r = dropUnknownFriends(r, content);
+  const phone = migratePhone(r.phone, isRec(r.friends) ? Object.keys(r.friends).length : 0);
+  return phone === r.phone ? r : { ...r, phone };
+}
+
+/** 옛 폰에 없는 종류를 기본으로 채우고 친구 수만큼 연다. 모양이 이상한 phone은 건드리지 않아 validateSave가 거부한다 */
+function migratePhone(raw: unknown, metFriends: number): unknown {
+  if (!isRec(raw) || !Array.isArray(raw.unlocked) || !raw.unlocked.every((u) => typeof u === 'string')) return raw;
+  const missing = STYLE_KINDS.filter((k) => raw[k] === undefined);
+  const owned = raw.unlocked as string[];
+  // 기본 항목은 옛 저장에 없던 새 종류만 채운다. 옛 종류의 기본이 빠진 저장은 손상이므로 validateSave가 거부한다
+  const defaults = missing.map((k) => styleItemId(k, DEFAULT_PHONE_STYLE[k])).filter((key) => !owned.includes(key));
+  const filled: Record<string, unknown> =
+    missing.length === 0
+      ? raw
+      : { ...raw, ...Object.fromEntries(missing.map((k) => [k, DEFAULT_PHONE_STYLE[k]])), unlocked: [...owned, ...defaults] };
+  // 선택 필드가 문자열이 아니면 손상이므로 해금을 건드리지 않고 validateSave가 거부하게 둔다
+  return isKnownPhoneShape(filled) ? unlockMilestones(filled, metFriends) : filled;
+}
+function isKnownPhoneShape(p: Record<string, unknown>): p is Record<string, unknown> & PhoneSave {
+  return STYLE_KINDS.every((k) => typeof p[k] === 'string');
 }
 
 function dropUnknownFriends(r: Record<string, unknown>, content: GameContent): Record<string, unknown> {
@@ -236,24 +258,23 @@ export function validateSave(raw: unknown, content: GameContent): SaveV1 {
   return s as unknown as SaveV1;
 }
 
-/** 폰 꾸미기: 알려진 젬·리본만, 기본(분홍/분홍)은 늘 열려 있고, 고른 것은 열려 있어야 한다. 중복·비정상적으로 긴 목록은 거부 */
-const PHONE_MAX_UNLOCKED = GEM_IDS.length + RIBBON_IDS.length;
+/** 폰 꾸미기: 알려진 항목만, 종류별 기본은 늘 열려 있고, 고른 것은 열려 있어야 한다. 중복·비정상적으로 긴 목록은 거부 */
+const ALL_PHONE_ITEMS = new Set(STYLE_KINDS.flatMap((k) => STYLE_IDS[k].map((id) => styleItemId(k, id))));
+const PHONE_MAX_UNLOCKED = ALL_PHONE_ITEMS.size;
 function validatePhone(raw: unknown): void {
   const p = rec(raw, 'phone');
-  const allowed = new Set<string>([...GEM_IDS.map((g) => styleItemId('gem', g)), ...RIBBON_IDS.map((r) => styleItemId('ribbon', r))]);
   const list = p.unlocked;
   if (!Array.isArray(list) || list.length > PHONE_MAX_UNLOCKED) fail(`phone.unlocked: array (≤${PHONE_MAX_UNLOCKED}) expected`);
-  const unlocked = list as unknown[];
   const seen = new Set<string>();
-  for (const item of unlocked) {
+  for (const item of list as unknown[]) {
     const key = str(item, 'phone.unlocked[]');
-    if (!allowed.has(key)) fail(`phone.unlocked: unknown item ${key}`);
+    if (!ALL_PHONE_ITEMS.has(key)) fail(`phone.unlocked: unknown item ${key}`);
     if (seen.has(key)) fail(`phone.unlocked: duplicate ${key}`);
     seen.add(key);
   }
-  if (!seen.has(styleItemId('gem', 'pink')) || !seen.has(styleItemId('ribbon', 'pink'))) fail('phone.unlocked: default pieces must stay unlocked');
-  const gem = str(p.gem, 'phone.gem');
-  const ribbon = str(p.ribbon, 'phone.ribbon');
-  if (!seen.has(styleItemId('gem', gem))) fail(`phone.gem: ${gem} is not unlocked`);
-  if (!seen.has(styleItemId('ribbon', ribbon))) fail(`phone.ribbon: ${ribbon} is not unlocked`);
+  for (const kind of STYLE_KINDS) {
+    if (!seen.has(styleItemId(kind, DEFAULT_PHONE_STYLE[kind]))) fail(`phone.unlocked: default ${kind} must stay unlocked`);
+    const chosen = str(p[kind], `phone.${kind}`);
+    if (!seen.has(styleItemId(kind, chosen))) fail(`phone.${kind}: ${chosen} is not unlocked`);
+  }
 }

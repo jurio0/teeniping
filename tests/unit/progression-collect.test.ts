@@ -3,7 +3,7 @@ import { getContent } from '../../src/content';
 import { SEASON_IDS } from '../../src/content/roster';
 import { applyCatch, applyFinish, choosePendingReward, startHunt } from '../../src/core/progression';
 import { collectionProgress, newlyUnlockedSeason } from '../../src/core/collection';
-import { SEASON_STYLE, styleItemId } from '../../src/core/phoneStyle';
+import { PHONE_CATALOG, defaultPhoneSave, styleItemId } from '../../src/core/phoneStyle';
 import { createDefaultSave, validateSave } from '../../src/core/saveSchema';
 import type { MiniResult, SaveV1 } from '../../src/core/types';
 
@@ -100,42 +100,44 @@ describe('collectionProgress — 시즌별과 모습', () => {
   });
 });
 
-describe('시즌 완성 보상', () => {
-  test('극장판 1편(1마리)을 만나면 그 캐치에서 보상이 열린다', () => {
-    const only = seasonIds('movie1');
-    expect(only).toHaveLength(1);
-    const s = catchOne(fresh(), only[0]!);
-    expect(s.phone.unlocked).toContain(styleItemId(SEASON_STYLE.movie1.kind, SEASON_STYLE.movie1.id));
-    expect(newlyUnlockedSeason(fresh(), s)).toBe('movie1');
-    expect(() => validateSave(persist(s), content)).not.toThrow();
+const key = (n: number) => styleItemId(PHONE_CATALOG[n]!.kind, PHONE_CATALOG[n]!.id);
+const first = (n: number) => content.characters.slice(0, n).map((c) => c.id);
+/** 서로 다른 친구를 차례로 n마리 만난다 */
+const meet = (s0: SaveV1, ids: string[]): SaveV1 => ids.reduce((s, id) => catchOne(s, id), s0);
+
+describe('친구 5마리마다 폰 꾸미기 해금', () => {
+  test('4마리까지는 아무것도 안 열리고, 5번째 새 친구를 만나는 그 캐치에서 첫 항목이 열린다', () => {
+    const ids = first(5);
+    const four = meet(fresh(), ids.slice(0, 4));
+    expect(four.phone.unlocked).toHaveLength(7);
+    const five = catchOne(four, ids[4]!);
+    expect(five.phone.unlocked).toContain(key(0));
+    expect(five.phone.unlocked).toHaveLength(8);
+    expect(() => validateSave(persist(five), content)).not.toThrow();
   });
-  test('마지막 한 마리를 만나는 그 캐치에서만 열린다 (그 전에는 안 열림)', () => {
-    const ids = seasonIds('movie2');
-    expect(ids.length).toBeGreaterThan(1);
-    let s = fresh();
-    const item = styleItemId(SEASON_STYLE.movie2.kind, SEASON_STYLE.movie2.id);
-    ids.forEach((id, i) => {
-      const before = s;
-      s = catchOne(s, id);
-      if (i < ids.length - 1) {
-        expect(s.phone.unlocked).not.toContain(item);
-        expect(newlyUnlockedSeason(before, s)).toBeNull();
-      } else {
-        expect(s.phone.unlocked).toContain(item);
-        expect(newlyUnlockedSeason(before, s)).toBe('movie2');
-      }
-    });
+  test('10마리면 둘, 25마리면 다섯이 열린다', () => {
+    const ten = meet(fresh(), first(10));
+    expect(ten.phone.unlocked).toEqual(expect.arrayContaining([key(0), key(1)]));
+    expect(ten.phone.unlocked).toHaveLength(9);
+    const t25 = meet(ten, first(25).slice(10));
+    expect(t25.phone.unlocked).toHaveLength(12);
   });
-  test('이미 열린 뒤 같은 시즌 친구를 또 만나도 중복되지 않고 새 축하도 없다', () => {
-    let s = catchOne(fresh(), seasonIds('movie1')[0]!);
-    const unlocked = [...s.phone.unlocked];
-    const after = catchOne(s, seasonIds('movie1')[0]!);
-    expect(after.phone.unlocked).toEqual(unlocked);
-    expect(newlyUnlockedSeason(s, after)).toBeNull();
+  test('이미 만난 친구를 다시 만나면 해금 수가 변하지 않고 같은 폰 객체다', () => {
+    const s = meet(fresh(), first(5));
+    const again = catchOne(s, first(1)[0]!);
+    expect(again.phone).toBe(s.phone);
   });
-  test('다른 시즌의 보상은 건드리지 않는다', () => {
+  test('시즌을 모두 만나도 더는 꾸미기가 열리지 않는다 (극장판 1편 1마리)', () => {
     const s = catchOne(fresh(), seasonIds('movie1')[0]!);
-    expect(s.phone.unlocked).toHaveLength(3);
+    expect(s.phone.unlocked).toEqual(defaultPhoneSave().unlocked);
+    expect(s.phone.unlocked).not.toContain('ribbon:lavender');
+  });
+  test('옛 시즌 보상이 이미 열려 있으면 그대로 남고, 고른 모양도 유지된다', () => {
+    const s0 = fresh();
+    const legacy = { ...s0, phone: { ...s0.phone, gem: 'mint' as const, unlocked: [...s0.phone.unlocked, 'gem:mint', 'ribbon:lavender'] } };
+    const after = meet(legacy, first(5));
+    expect(after.phone.unlocked).toEqual(expect.arrayContaining(['gem:mint', 'ribbon:lavender', key(0)]));
+    expect(after.phone.gem).toBe('mint');
   });
   test('같은 캐치 이벤트를 다시 적용해도 변하지 않는다 (멱등)', () => {
     const runId = 'once';
@@ -143,23 +145,37 @@ describe('시즌 완성 보상', () => {
     const a = applyCatch(started, { runId, slotIndex: 0, result: clean, nowIso: 'T2' }, content);
     expect(applyCatch(a, { runId, slotIndex: 0, result: clean, nowIso: 'T2' }, content)).toBe(a);
   });
-  test('시즌을 모두 모은 저장인데 보상이 없는 경우(옛 저장 등)에도 다음 캐치에서 스스로 바로잡힌다', () => {
-    const only = seasonIds('movie1')[0]!;
-    let s = catchOne(fresh(), only);
-    s = { ...s, phone: { ...s.phone, unlocked: s.phone.unlocked.filter((x) => !x.startsWith(SEASON_STYLE.movie1.kind + ':' + SEASON_STYLE.movie1.id)) } };
-    expect(s.phone.unlocked).toHaveLength(2);
-    const healed = catchOne(s, only);
-    expect(healed.phone.unlocked).toContain(styleItemId(SEASON_STYLE.movie1.kind, SEASON_STYLE.movie1.id));
+  test('폰 모양을 고른 값은 해금해도 바뀌지 않는다', () => {
+    const after = meet(fresh(), first(5));
+    expect(after.phone).toMatchObject({ gem: 'pink', ribbon: 'pink', body: 'dream' });
   });
-  test('보상을 고른 폰 모양은 그대로 유지된다', () => {
+});
+
+describe('newlyUnlockedSeason — 시즌 완성 축하 판정', () => {
+  test('극장판 1편(1마리)을 만나면 그 캐치로 새로 완성된 시즌이 된다', () => {
+    const only = seasonIds('movie1');
+    expect(only).toHaveLength(1);
+    const before = fresh();
+    const s = catchOne(before, only[0]!);
+    expect(newlyUnlockedSeason(content, before, s)).toBe('movie1');
+    expect(() => validateSave(persist(s), content)).not.toThrow();
+  });
+  test('마지막 한 마리를 만나는 그 캐치에서만 새로 완성된다', () => {
+    const ids = seasonIds('movie2');
+    expect(ids.length).toBeGreaterThan(1);
     let s = fresh();
-    s = { ...s, phone: { ...s.phone, gem: 'pink', ribbon: 'pink' } };
-    const after = catchOne(s, seasonIds('movie1')[0]!);
-    expect(after.phone.gem).toBe('pink');
-    expect(after.phone.ribbon).toBe('pink');
+    ids.forEach((id, i) => {
+      const before = s;
+      s = catchOne(s, id);
+      expect(newlyUnlockedSeason(content, before, s)).toBe(i < ids.length - 1 ? null : 'movie2');
+    });
   });
-  test('newlyUnlockedSeason: 변화가 없으면 null이고 입력이 같으면 null', () => {
+  test('이미 완성된 시즌의 친구를 또 만나도 새 완성이 아니다', () => {
+    const s = catchOne(fresh(), seasonIds('movie1')[0]!);
+    expect(newlyUnlockedSeason(content, s, catchOne(s, seasonIds('movie1')[0]!))).toBeNull();
+  });
+  test('변화가 없으면 null', () => {
     const s = fresh();
-    expect(newlyUnlockedSeason(s, s)).toBeNull();
+    expect(newlyUnlockedSeason(content, s, s)).toBeNull();
   });
 });

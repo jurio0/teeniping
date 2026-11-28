@@ -1,10 +1,12 @@
 import { useId, type PointerEvent as ReactPointerEvent } from 'react';
 import { bellCue } from '../core/catch/ring';
-import { DEFAULT_PHONE_STYLE, type GemId, type PhoneStyle, type RibbonId } from '../core/phoneStyle';
+import { DEFAULT_PHONE_STYLE, STYLE_KINDS, type GemId, type PhoneStyle, type RibbonId } from '../core/phoneStyle';
+import { BODIES, CHARMS, CHARM_ANCHOR, CHARM_EXTRA_H, CROWNS, HEART, SCREENS, SPARK, Stickers, starPoints } from './phoneArt';
 
 /**
  * 쥬얼스타폰. 연보라→분홍 본체, 금빛 테두리 화면, 윗부분 하트 보석 왕관과 리본, 아래 별 1·하트 2 버튼.
- * 모든 도형이 인라인 SVG(viewBox 0 0 120 192)이고 글자가 없다. 화면에는 종 아이콘과 울림 파문, 찾은 친구 얼굴 5칸이 있다.
+ * 꾸미기 7종류(보석·리본·본체·화면·왕관·폰줄·스티커)가 그림에 반영되고, 그림 조각은 phoneArt.tsx의 표에 있다.
+ * 모든 도형이 인라인 SVG(viewBox 0 0 120 192, 폰줄이 있으면 아래로 늘어난다)이고 글자가 없다. 화면에는 종 아이콘과 울림 파문, 찾은 친구 얼굴 5칸이 있다.
  * 종을 누르고 끌면 `onBellPointerDown`이 불린다(끌기 자체는 CatchHud가 맡는다).
  */
 
@@ -39,23 +41,14 @@ const RIBBONS: Record<RibbonId, { main: string; alt: string }> = {
   yellow: { main: '#ffdf7a', alt: '#ffffff' },
 };
 
+/** 표에서 id의 항목을 찾는다. 모르는 id(손상된 저장 등)면 기본 항목으로 그린다 */
+function lookup<T>(table: Record<string, T>, id: string, fallback: string): T {
+  return Object.hasOwn(table, id) ? table[id]! : table[fallback]!;
+}
+
 /** 종 모양 윤곽 (중심 cx, 기준 y). 폰 화면의 종과 끌고 다니는 종 복제가 같은 모양을 쓴다 */
 export const bellPath = (cx: number, cy: number): string =>
   `M${cx} ${cy - 14} c-9.5 0 -14.5 7.5 -14.5 16 v6 l-4.5 5.5 h38 l-4.5 -5.5 v-6 c0 -8.5 -5 -16 -14.5 -16 Z`;
-
-const HEART = 'M0 7 C-9 1 -8 -7 -3.5 -7 C-1.5 -7 0 -5.5 0 -4.5 C0 -5.5 1.5 -7 3.5 -7 C8 -7 9 1 0 7 Z';
-
-function starPoints(cx: number, cy: number, outer: number, inner: number): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    pts.push(`${(cx + Math.cos(a) * r).toFixed(2)},${(cy + Math.sin(a) * r).toFixed(2)}`);
-  }
-  return pts.join(' ');
-}
-/** 네 갈래 반짝이 */
-const SPARK = 'M0 -5 C0.6 -1.4 1.4 -0.6 5 0 C1.4 0.6 0.6 1.4 0 5 C-0.6 1.4 -1.4 0.6 -5 0 C-1.4 -0.6 -0.6 -1.4 0 -5 Z';
 
 export interface JewelstarPhoneProps {
   /** 종소리 세기 0..1 (0이면 조용) */
@@ -64,7 +57,7 @@ export interface JewelstarPhoneProps {
   ringId: number;
   /** 찾은 친구 얼굴 그림 주소 5칸 (못 찾은 칸은 null) */
   faces: readonly (string | null)[];
-  style?: PhoneStyle;
+  style?: Partial<PhoneStyle>;
   /** 종을 끌고 있는 동안 true: 폰의 종이 흐려진다 */
   draggingBell?: boolean;
   onBellPointerDown?: (e: ReactPointerEvent) => void;
@@ -92,8 +85,15 @@ export function JewelstarPhone({
   const s = Number.isFinite(strength) ? Math.min(1, Math.max(0, strength)) : 0;
   const quiet = s === 0;
   const cue = bellCue(s);
-  const gem = GEMS[style.gem] ?? GEMS.pink;
-  const ribbon = RIBBONS[style.ribbon] ?? RIBBONS.pink;
+  const look = { ...DEFAULT_PHONE_STYLE, ...style };
+  const gem = lookup(GEMS, look.gem, 'pink');
+  const ribbon = lookup(RIBBONS, look.ribbon, 'pink');
+  const body = lookup(BODIES, look.body, 'dream');
+  const screen = lookup(SCREENS, look.screen, 'night');
+  const Crown = lookup(CROWNS, look.crown, 'classic');
+  const Charm = lookup(CHARMS, look.charm, 'none');
+  const motion = !reducedMotion;
+  const vbH = VB_H + (Charm ? CHARM_EXTRA_H : 0);
   const dotCount = meter ? Math.min(8, Math.max(1, Math.floor(meter.needed) || 1)) : 0;
   const rings = quiet ? 0 : s < 0.35 ? 1 : s < 0.7 ? 2 : 3;
   const hitR = Math.max(24, (BELL_HIT_MIN_PX / 2 + 0.5) * (VB_W / Math.max(1, widthPx)));
@@ -102,7 +102,7 @@ export function JewelstarPhone({
   return (
     <svg
       className={`jewelstar-phone${sparkle ? ' phone-sparkle-on' : ''}`}
-      viewBox={`0 0 ${VB_W} ${VB_H}`}
+      viewBox={`0 0 ${VB_W} ${vbH}`}
       role="img"
       aria-label="쥬얼스타폰"
       data-strength={s.toFixed(2)}
@@ -110,21 +110,29 @@ export function JewelstarPhone({
       data-sparkle={sparkle}
       style={{ width: widthPx }}
       focusable="false"
+      {...Object.fromEntries(STYLE_KINDS.map((k) => [`data-style-${k}`, look[k]]))}
     >
       <defs>
         <linearGradient id={id('body')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#dccbff" />
-          <stop offset="0.55" stopColor="#f3c6e6" />
-          <stop offset="1" stopColor="#f9a9cc" />
+          {body.stops.map(([o, c]) => (
+            <stop key={o} offset={o} stopColor={c} />
+          ))}
         </linearGradient>
+        <clipPath id={id('body-clip')}>
+          <rect x="10" y="38" width="100" height="150" rx="26" />
+        </clipPath>
+        <clipPath id={id('screen-clip')}>
+          <rect x="23.5" y="56.5" width="73" height="79" rx="11.5" />
+        </clipPath>
         <linearGradient id={id('gold')} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#fff2b8" />
           <stop offset="0.5" stopColor="#f6c85a" />
           <stop offset="1" stopColor="#d99a2b" />
         </linearGradient>
         <linearGradient id={id('screen')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#5a45a0" />
-          <stop offset="1" stopColor="#2f2358" />
+          {screen.stops.map(([o, c]) => (
+            <stop key={o} offset={o} stopColor={c} />
+          ))}
         </linearGradient>
         <radialGradient id={id('gem')} cx="0.35" cy="0.3" r="0.8">
           <stop offset="0" stopColor={gem.light} />
@@ -138,16 +146,25 @@ export function JewelstarPhone({
         ))}
       </defs>
 
+      {/* 폰줄: 본체 뒤에서 늘어져 나오고, 움직임이 허락되면 살랑거린다 */}
+      {Charm && (
+        <g data-testid="phone-charm" transform={`translate(${CHARM_ANCHOR.x} ${CHARM_ANCHOR.y})`}>
+          <g className={motion ? 'phone-charm-swing' : undefined}>
+            <Charm />
+          </g>
+        </g>
+      )}
+
       {/* 본체 */}
-      <rect data-testid="phone-body" x="10" y="38" width="100" height="150" rx="26" fill={`url(#${id('body')})`} stroke="#a98be0" strokeWidth="2" />
+      <rect data-testid="phone-body" x="10" y="38" width="100" height="150" rx="26" fill={`url(#${id('body')})`} stroke={body.stroke} strokeWidth="2" />
+      <g clipPath={`url(#${id('body-clip')})`} data-testid="phone-body-pattern">
+        <body.Overlay motion={motion} />
+      </g>
       <path d="M22 52 C22 46 26 43 32 43 L50 43" fill="none" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="2.4" strokeLinecap="round" />
 
-      {/* 왕관: 금빛 받침과 하트 보석, 양옆 진주 */}
+      {/* 왕관: 모양은 꾸미기 표가 정하고, 가운데 하트 보석은 늘 얹힌다 */}
       <g data-testid="phone-crown">
-        <path d="M30 46 L35 26 L48 36 L60 18 L72 36 L85 26 L90 46 Z" fill={`url(#${id('gold')})`} stroke="#c98a22" strokeWidth="1.6" strokeLinejoin="round" />
-        <circle cx="35" cy="25" r="3.2" fill="#fff" stroke="#e7c9a0" strokeWidth="0.8" />
-        <circle cx="85" cy="25" r="3.2" fill="#fff" stroke="#e7c9a0" strokeWidth="0.8" />
-        <circle cx="60" cy="17" r="2.6" fill="#fff" stroke="#e7c9a0" strokeWidth="0.8" />
+        <Crown gold={`url(#${id('gold')})`} />
         <g data-testid="phone-gem" transform="translate(60 35) scale(1.45)">
           <path d={HEART} fill={`url(#${id('gem')})`} stroke={gem.dark} strokeWidth="0.8" strokeLinejoin="round" />
           <path d="M-4.2 -4.4 C-5.6 -3.6 -5.8 -1.6 -5 -0.4" fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="1.1" strokeLinecap="round" />
@@ -166,13 +183,10 @@ export function JewelstarPhone({
       {/* 화면: 금빛 테두리 */}
       <rect data-testid="phone-screen-frame" x="19" y="52" width="82" height="88" rx="15" fill={`url(#${id('gold')})`} stroke="#c98a22" strokeWidth="1.4" />
       <rect x="23.5" y="56.5" width="73" height="79" rx="11.5" fill={`url(#${id('screen')})`} />
-      <path d="M30 63 C34 60 40 59 46 59" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" />
-      <g fill="#fff" opacity="0.7">
-        <circle cx="32" cy="72" r="0.9" />
-        <circle cx="88" cy="68" r="1.1" />
-        <circle cx="86" cy="100" r="0.8" />
-        <circle cx="34" cy="98" r="0.8" />
+      <g clipPath={`url(#${id('screen-clip')})`} data-testid="phone-screen-pattern">
+        <screen.Overlay motion={motion} />
       </g>
+      <path d="M30 63 C34 60 40 59 46 59" fill="none" stroke="#fff" strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" />
 
       {/* 울림 파문: 세기에 따라 1~3겹. 울림 번호가 바뀌면 새 노드라서 처음부터 다시 퍼진다 */}
       {Array.from({ length: rings }, (_, i) => (
@@ -275,6 +289,8 @@ export function JewelstarPhone({
           <path d="M-3.8 -4 C-5 -3.2 -5.2 -1.6 -4.6 -0.6" fill="none" stroke="#f9c0d8" strokeWidth="1" strokeLinecap="round" />
         </g>
       </g>
+
+      <Stickers id={look.sticker} />
 
       {/* 화려한 반짝임(연속 캐치 별·흡수 직전) */}
       {sparkle && (

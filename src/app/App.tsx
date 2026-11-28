@@ -13,6 +13,7 @@ import { HuntEncounter } from '../ui/HuntEncounter';
 import { CatchHud } from '../ui/CatchHud';
 import { PhoneStyleScreen } from '../ui/PhoneStyleScreen';
 import { SeasonStamp } from '../ui/SeasonStamp';
+import { StyleUnlockStamp } from '../ui/StyleUnlockStamp';
 import { HuntHiding } from '../ui/HuntHiding';
 import { HuntHud } from '../ui/HuntHud';
 
@@ -76,6 +77,7 @@ export function App() {
       <StorageBanner onParent={() => setParentOpen(true)} />
       {parentOpen && <ParentPanel onClose={() => setParentOpen(false)} />}
       {ui.seasonComplete && <SeasonStamp season={ui.seasonComplete} reducedMotion={ui.save.settings.reducedMotion} />}
+      {ui.styleUnlocked && <StyleUnlockStamp items={ui.styleUnlocked} phone={ui.save.phone} reducedMotion={ui.save.settings.reducedMotion} />}
       {ui.celebrating && (
         <div className="confetti-layer" data-testid="confetti" aria-hidden="true">
           {Array.from({ length: 12 }, (_, i) => (

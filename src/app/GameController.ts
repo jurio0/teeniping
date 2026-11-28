@@ -21,7 +21,7 @@ import { bellHitsShadow, pickWorldFriend, worldFriendRect } from '../xr/worldPic
 import type { ScreenRect } from '../render/ScenePort';
 import { createDefaultSave } from '../core/saveSchema';
 import { newlyUnlockedSeason } from '../core/collection';
-import { selectPhoneStyle, type GemId, type RibbonId } from '../core/phoneStyle';
+import { newlyUnlockedItems, selectPhoneStyle, type PhoneStyle, type StyleItem } from '../core/phoneStyle';
 import type { SeasonId } from '../content/roster';
 import type { EncounterPlan, GameContent, MiniResult, SaveV1 } from '../core/types';
 import type { ScenePort, StageModel } from '../render/ScenePort';
@@ -65,6 +65,8 @@ export interface UiState {
   newFriend: boolean;
   /** 이번 캐치로 한 시즌을 모두 만났다(축하 연출용, 저장 안 함, 다음 캐치 때 사라진다). 아니면 null */
   seasonComplete: SeasonId | null;
+  /** 이번 캐치로 새로 열린 폰 꾸미기(축하 연출용, 저장 안 함, 다음 만남이 시작되면 사라진다). 없으면 null */
+  styleUnlocked: StyleItem[] | null;
   /** 캐치가 확정된 직후 몇 초 동안 true. 화면이 색종이를 뿌리는 구간 (움직임 줄이기이면 항상 false) */
   celebrating: boolean;
   lastCaughtId: string | null;
@@ -117,6 +119,7 @@ export class GameController {
   private caption: string | null = null;
   private newFriend = false;
   private seasonComplete: SeasonId | null = null;
+  private styleUnlocked: StyleItem[] | null = null;
   private celebrateLeftMs = 0;
   private lastCaughtId: string | null = null;
   private arSupport: ARSupport = NO_AR;
@@ -155,6 +158,7 @@ export class GameController {
   private sparkleLeftMs = 0;
   private messageLeftMs = 0;
   private seasonStampLeftMs = 0;
+  private styleStampLeftMs = 0;
 
   constructor(private readonly d: ControllerDeps) {
     d.audio.onCaption((c) => {
@@ -185,6 +189,7 @@ export class GameController {
       storageIssue: this.effectiveIssue(),
       newFriend: this.newFriend,
       seasonComplete: this.seasonComplete,
+      styleUnlocked: this.styleUnlocked,
       celebrating: this.celebrateLeftMs > 0,
       lastCaughtId: this.lastCaughtId,
       arSupport: this.arSupport,
@@ -337,7 +342,7 @@ export class GameController {
       await this.persist(fn);
       this.failedFn = null;
       this.saveFailed = false;
-      if (wasCatch) this.celebrateSeasonIfNew();
+      if (wasCatch) this.celebrateCatchUnlocks();
       this.resumeFromSaveFailure(wasCatch);
     } catch {
       this.saveFailed = true;
@@ -364,8 +369,8 @@ export class GameController {
     this.emit();
   }
 
-  /** 폰의 젬·리본을 고른다. 열리지 않았거나 모르는 색이면 거부(reject)하고 저장은 그대로다 */
-  async selectPhoneStyle(pick: { gem?: GemId; ribbon?: RibbonId }): Promise<void> {
+  /** 폰 꾸미기를 고른다. 열리지 않았거나 모르는 항목이면 거부(reject)하고 저장은 그대로다 */
+  async selectPhoneStyle(pick: Partial<PhoneStyle>): Promise<void> {
     const next = selectPhoneStyle(this.save.phone, pick); // 잠긴 색이면 여기서 던진다
     if (next === this.save.phone) return;
     await this.update((cur) => ({ ...cur, phone: selectPhoneStyle(cur.phone, pick), revision: cur.revision + 1, updatedAt: this.iso() }));
@@ -519,7 +524,7 @@ export class GameController {
       this.saveBeforeCatch = this.save;
       const ok = await this.update((cur) => applyCatch(cur, { runId, slotIndex, result, nowIso: at }, this.d.content));
       if (ok) {
-        this.celebrateSeasonIfNew(); // 저장이 끝난 뒤에만 축하한다
+        this.celebrateCatchUnlocks(); // 저장이 끝난 뒤에만 축하한다
         this.catchPending = false;
         this.captureSlot = null;
         if (this.app.phase === 'HUNT_ENCOUNTER') this.completeHuntCatch();
@@ -529,13 +534,16 @@ export class GameController {
       this.catching = false;
     }
   }
-  /** 이번 캐치를 저장하기 직전의 저장. 저장이 끝난 뒤 새로 완성된 시즌이 있는지 비교하는 기준 */
+  /** 이번 캐치를 저장하기 직전의 저장. 저장이 끝난 뒤 새로 완성된 시즌·새로 열린 꾸미기가 있는지 비교하는 기준 */
   private saveBeforeCatch: SaveV1 | null = null;
-  private celebrateSeasonIfNew(): void {
+  private celebrateCatchUnlocks(): void {
     const before = this.saveBeforeCatch;
     this.saveBeforeCatch = null;
-    this.seasonComplete = before ? newlyUnlockedSeason(before, this.save) : null;
+    this.seasonComplete = before ? newlyUnlockedSeason(this.d.content, before, this.save) : null;
     this.seasonStampLeftMs = this.seasonComplete ? SEASON_STAMP_MS : 0;
+    const opened = before ? newlyUnlockedItems(before.phone, this.save.phone) : [];
+    this.styleUnlocked = opened.length > 0 ? opened : null;
+    this.styleStampLeftMs = this.styleUnlocked ? SEASON_STAMP_MS : 0;
   }
   private catching = false;
   private catchPending = false;
@@ -924,6 +932,8 @@ export class GameController {
     });
     this.seasonComplete = null;
     this.seasonStampLeftMs = 0;
+    this.styleUnlocked = null;
+    this.styleStampLeftMs = 0;
     this.revealedSlots.add(slot);
     this.pendingCatchResult = { errors: 0, hintUsed: false, manualAssist: false, autoAssist: false };
     this.huntSlot = slot;
@@ -1005,6 +1015,8 @@ export class GameController {
     this.messageLeftMs = 0;
     this.seasonComplete = null;
     this.seasonStampLeftMs = 0;
+    this.styleUnlocked = null;
+    this.styleStampLeftMs = 0;
     this.d.ar?.clearHunt();
     this.dispatch({ type: 'HUNT_REHIDE' });
     this.emit();
@@ -1142,6 +1154,13 @@ export class GameController {
       this.seasonStampLeftMs = Math.max(0, this.seasonStampLeftMs - dt);
       if (this.seasonStampLeftMs === 0 && this.seasonComplete) {
         this.seasonComplete = null;
+        changed = true;
+      }
+    }
+    if (this.styleStampLeftMs > 0) {
+      this.styleStampLeftMs = Math.max(0, this.styleStampLeftMs - dt);
+      if (this.styleStampLeftMs === 0 && this.styleUnlocked) {
+        this.styleUnlocked = null;
         changed = true;
       }
     }

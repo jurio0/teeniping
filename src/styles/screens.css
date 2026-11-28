@@ -1,19 +1,7 @@
 /* 홈 */
 .home-hero { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
 .home-hero img { max-height: 36dvh; width: auto; max-width: 70%; filter: drop-shadow(0 8px 0 rgba(109, 70, 95, 0.12)); }
-.garden-preview {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--radius-card);
-  background: linear-gradient(var(--mint), #e9f7ef);
-  min-height: 150px;
-}
-.garden-preview img { max-height: 120px; width: auto; }
-.garden-preview .photo-card img, .slot .photo-card img, .dex-cell .photo-card img, .hunt-slot .photo-card img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.dex-cell .photo-card img, .hunt-slot .photo-card img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
 .gear-btn { position: absolute; top: calc(var(--safe-top) + 8px); right: calc(var(--safe-right) + 8px); min-height: var(--touch-min); min-width: var(--touch-min); border: 0; border-radius: 50%; background: var(--hud); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow-toy); }
 .gear-btn > svg:not(.gear-ring) { width: 30px; height: 30px; }
 .gear-btn[data-holding='true'] { background: var(--yellow); }
@@ -58,19 +46,6 @@
 .reward-option[aria-pressed='true'] { border-color: var(--pink-deep); background: var(--yellow); }
 .deco-art { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; }
 .deco-art svg { width: 44px; height: 44px; }
-
-/* 정원 */
-.garden-stage { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; border-radius: var(--radius-card); background: linear-gradient(var(--mint), #e9f7ef); }
-.slot { min-height: var(--touch-min); min-width: var(--touch-min); border-radius: 18px; border: 3px dashed rgba(73, 53, 79, 0.25); background: rgba(255, 255, 255, 0.5); display: grid; place-items: center; font-weight: 700; cursor: pointer; padding: 4px; }
-.slot[data-target='true'] { border-style: solid; border-color: var(--pink-deep); background: var(--yellow); animation: glow 1.2s ease-in-out infinite; }
-/* 가로로 넓은 캐릭터(쌍둥이 등)가 좁은 칸을 넘치지 않게: 폭이 칸을 넘으면 비율을 유지한 채 줄어든다 */
-.slot img { max-height: 84px; max-width: 100%; width: auto; object-fit: contain; }
-@keyframes glow { 50% { box-shadow: 0 0 0 6px rgba(245, 138, 181, 0.45); } }
-.friend-bounce { animation: bounce 0.5s ease; }
-@keyframes bounce { 40% { transform: translateY(-10px) rotate(-3deg); } }
-.pair-wiggle { animation: wiggle 1s ease; }
-@keyframes wiggle { 20%, 60% { transform: rotate(-6deg); } 40%, 80% { transform: rotate(6deg); } }
-.garden-view-only .editor { display: none; }
 
 /* 보호자 패널 */
 .parent-panel { position: absolute; inset: 0; z-index: 20; background: var(--cream); display: flex; flex-direction: column; }
@@ -172,14 +147,6 @@
 .caption.in-stage { position: absolute; top: calc(var(--safe-top) + 150px); bottom: auto; }
 .option.hint[disabled] { opacity: 1; }
 
-/* 정원 편집 */
-.garden-screen { position: relative; }
-.garden-stage[data-world='w1'] { background: linear-gradient(#fdf1ff, var(--mint)); }
-.deco-stage { margin-top: 0; }
-.garden-stage .slot { flex-direction: column; gap: 2px; }
-.garden-view-only .editor { display: none; }
-.garden-view-only .slot { border-color: transparent; background: transparent; }
-
 /* 정원에서는 자막을 화면 위쪽에 둬서 보관함 버튼처럼 보이지 않게 한다 */
 
 
@@ -232,13 +199,6 @@
 .hunt-portrait .magic-card-name { font-size: 16px; }
 .app[data-ar='true'] .hunt-encounter .hud-bottom { margin-top: auto; }
 
-/* 정원: 작은 폰(360×740)에서도 아래 버튼이 보이도록 */
-.garden-screen .reward-option { min-height: 96px; }
-.garden-screen > .row { flex-wrap: nowrap; }
-.garden-screen > .row .btn { padding: 0 12px; font-size: 19px; white-space: nowrap; }
-.garden-screen > .row .btn-primary { flex: 3; }
-.garden-screen > .row .btn:not(.btn-primary) { flex: 2; }
-
 /* 마법 하트 그리기: 정사각 영역(폰 폭의 80%, 최대 360px). 터치 제스처를 스크롤로 빼앗기지 않는다 */
 .heart-draw { position: relative; width: min(80vw, 360px); aspect-ratio: 1; min-width: 64px; min-height: 64px; margin: 0 auto; border-radius: var(--radius-card); background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 3px rgba(245, 138, 181, 0.25); touch-action: none; user-select: none; }
 .heart-draw-svg { position: absolute; inset: 6%; width: 88%; height: 88%; pointer-events: none; overflow: visible; }
@@ -275,12 +235,7 @@
 .complete-dex { align-self: center; }
 
 /* 사각 사진/이름 카드(뮤즈핑·디바핑 등)가 어느 작은 칸에 들어가도 칸 밖으로 넘치거나 이웃과 겹치지 않는다 */
-.slot, .hunt-slot, .dex-cell { overflow: hidden; }
-.slot { min-width: 0; }
-.slot .magic-card { max-width: 100%; max-height: 100%; padding: 4px 6px; gap: 2px; box-shadow: none; }
-.slot .magic-card img { max-height: 64px; max-width: 100%; object-fit: cover; }
-.slot .photo-card, .garden-preview .photo-card { max-width: 100%; }
-.slot .magic-card-name { font-size: 14px; line-height: 1.1; word-break: keep-all; text-align: center; }
+.hunt-slot, .dex-cell { overflow: hidden; }
 .dex-cell .magic-card { max-width: 100%; padding: 2px; gap: 0; box-shadow: none; background: transparent; }
 .dex-cell .magic-card img { max-height: 54px; object-fit: cover; }
 .dex-cell .magic-card-name { display: none; } /* 도감 칸은 아래에 이름 줄(.dex-name)이 따로 있다 */
@@ -291,11 +246,7 @@
 /* 사진 카드는 모양이 제각각(뮤즈핑 가로, 디바핑 세로)이다. 어디서나 같은 정사각 프레임으로 맞춰 보여 준다(표시용 크롭, 원본은 그대로) */
 .photo-card { display: inline-block; overflow: hidden; border-radius: 18px; border: 3px solid #fff; box-shadow: var(--shadow-toy); background: var(--lavender); line-height: 0; }
 .photo-card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
-.garden-preview .magic-card, .garden-preview .photo-card { max-height: 120px; }
-.garden-preview .magic-card { padding: 6px 10px; }
-.garden-preview .magic-card img { max-height: 90px; object-fit: cover; }
-.garden-preview .magic-card-name { font-size: 16px; white-space: nowrap; }
-.slot .magic-card-name, .dex-name { white-space: nowrap; }
+.dex-name { white-space: nowrap; }
 .dex-cell.twin .dex-name { white-space: normal; }
 
 /* ───── 연출 (규칙 없음. 움직임 줄이기가 켜지면 클래스를 붙이지 않거나 렌더하지 않는다) ───── */
@@ -310,7 +261,6 @@
 /* 장식 그림(정원 칸·보관함·선물 화면). 그림은 SVG라 어떤 크기에서도 또렷하다 */
 .deco-svg { display: inline-grid; place-items: center; flex: none; }
 .deco-svg svg { display: block; overflow: visible; }
-.slot .deco-svg { max-width: 100%; }
 .reward-option .deco-svg { margin-bottom: 2px; }
 .deco-sway { animation: deco-sway 3.6s ease-in-out infinite; transform-origin: 50% 90%; }
 .deco-twinkle { animation: deco-twinkle 2.4s ease-in-out infinite; }
@@ -361,20 +311,62 @@
 .catch-hud .new-friend-stamp { position: static; }
 
 /* ───── 폰 꾸미기 ───── */
-.phone-style-screen { align-items: center; gap: 6px; overflow-y: auto; }
-.phone-style-screen .title { margin: 0; font-size: 28px; }
-.style-preview { display: grid; place-items: center; padding: 2px 0 0; }
-.style-group { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.style-heading { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 20px; font-weight: 800; color: var(--ink); }
-.style-heading-icon { width: 26px; height: 26px; color: var(--pink); }
-.style-row { display: grid; grid-template-columns: repeat(3, var(--touch-min)); justify-content: center; gap: 8px; }
-.style-swatch { position: relative; width: var(--touch-min); height: var(--touch-min); min-width: var(--touch-min); min-height: var(--touch-min); flex: none; display: grid; place-items: center; border-radius: 20px; border: 3px solid transparent; background: var(--hud); box-shadow: var(--shadow-toy); padding: 0; font-family: var(--font); color: var(--ink); cursor: pointer; }
-.style-swatch .style-dot { width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12); }
-.style-swatch.chosen { border-color: var(--pink-deep); background: #fff0f6; }
-.style-swatch.locked { background: #ece6f5; cursor: default; }
-.style-swatch.locked .style-dot { opacity: 0.4; filter: grayscale(0.4); }
-.style-swatch .style-lock { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; }
-.style-swatch .style-season { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 11px; font-weight: 800; color: #5d4a7c; text-align: center; line-height: 1; }
+.phone-style-screen { align-items: stretch; gap: 8px; overflow: hidden; padding-top: calc(var(--safe-top) + 8px); padding-bottom: calc(var(--safe-bottom) + 8px); }
+.style-head { display: flex; align-items: center; gap: 10px; flex: none; }
+.style-head .title { margin: 0; flex: 1; font-size: 26px; text-align: left; }
+.style-progress { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 20px; background: #fff7d8; border: 3px solid #e8a82e; color: #8a4b12; }
+.style-progress-text { display: grid; gap: 2px; min-width: 0; }
+.style-progress-friends { display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 800; }
+.style-progress-heart { width: 18px; height: 18px; color: #f58ab5; }
+.style-progress-next { font-size: 20px; font-weight: 900; line-height: 1.15; color: #c0436f; }
+.style-progress-next.done { display: flex; align-items: center; gap: 6px; font-size: 18px; }
+.style-progress-star { width: 24px; height: 24px; color: #f6c85a; flex: none; }
+.style-pips { display: flex; gap: 3px; }
+.style-pip { width: 18px; height: 18px; color: #e9dcb8; }
+.style-pip.on { color: #f6c85a; }
+.style-progress-gift { flex: none; opacity: 0.55; filter: grayscale(0.3); }
+.style-progress-gift .jewelstar-phone { filter: none; }
+.style-preview { flex: none; display: grid; place-items: center; padding: 0; }
+/* 64px 칸 7개는 한 줄에 안 들어가므로 4+3 두 줄로 쌓는다 */
+.style-tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.style-tab { min-width: var(--touch-min); min-height: var(--touch-min); display: grid; place-items: center; align-content: center; gap: 0; padding: 2px 0; border-radius: 16px; border: 3px solid transparent; background: var(--hud); box-shadow: var(--shadow-toy); font-family: var(--font); color: var(--ink); cursor: pointer; }
+.style-tab.selected { border-color: var(--pink-deep); background: #fff0f6; }
+.style-tab-icon svg { display: block; width: 28px; height: 28px; color: var(--pink); }
+.style-tab-label { font-size: 12px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.style-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 6px; }
+.style-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.style-item { position: relative; min-width: var(--touch-min); min-height: var(--touch-min); display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 4px 6px; border-radius: 20px; border: 3px solid transparent; background: var(--hud); box-shadow: var(--shadow-toy); font-family: var(--font); color: var(--ink); cursor: pointer; }
+.style-item.chosen { border-color: var(--pink-deep); background: #fff0f6; }
+.style-item.locked { background: #ece6f5; cursor: default; }
+.style-thumb { position: relative; display: grid; place-items: center; }
+.style-thumb .jewelstar-phone { filter: none; }
+.style-item.locked .style-thumb .jewelstar-phone { opacity: 0.45; filter: grayscale(0.5); }
+.style-item .style-lock { position: absolute; right: -6px; top: 4px; width: 26px; height: 26px; }
+.style-item-name { font-size: 14px; font-weight: 800; line-height: 1.15; text-align: center; word-break: keep-all; }
+.style-item.locked .style-item-name { color: #5d4a7c; }
+
+/* 꾸미기 그림의 움직임. 움직임 줄이기이면 phoneArt가 클래스를 붙이지 않는다 */
+.jewelstar-phone .style-twinkle { transform-box: fill-box; transform-origin: 50% 50%; animation: style-twinkle 1.6s ease-in-out infinite alternate; }
+.jewelstar-phone .style-sway { animation: style-sway 3.2s ease-in-out infinite alternate; }
+.jewelstar-phone .style-rise { animation: style-rise 3.4s ease-in infinite; }
+.jewelstar-phone .phone-charm-swing { transform-origin: 0 0; transform-box: view-box; animation: charm-swing 2.4s ease-in-out infinite alternate; }
+@keyframes style-twinkle { from { opacity: 0.35; transform: scale(0.7); } to { opacity: 1; transform: scale(1.15); } }
+@keyframes style-sway { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+@keyframes style-rise { 0% { transform: translateY(0); opacity: 0.8; } 100% { transform: translateY(-14px); opacity: 0; } }
+@keyframes charm-swing { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+[data-reduced-motion='true'] .jewelstar-phone .style-twinkle,
+[data-reduced-motion='true'] .jewelstar-phone .style-sway,
+[data-reduced-motion='true'] .jewelstar-phone .style-rise,
+[data-reduced-motion='true'] .jewelstar-phone .phone-charm-swing { animation: none; }
+
+/* ───── 새 꾸미기 도장 ───── */
+.style-stamp { position: fixed; z-index: 40; left: 50%; top: 22%; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; transform: translateX(-50%) rotate(3deg); pointer-events: none; display: flex; align-items: center; gap: 12px; padding: 12px 22px 12px 16px; border-radius: 26px; background: #fff0f8; border: 4px solid #f58ab5; color: #8a2f5a; box-shadow: 0 8px 0 rgba(140, 50, 90, 0.22); font-weight: 900; }
+.style-stamp .jewelstar-phone { flex: none; filter: none; }
+.style-stamp-text { display: grid; gap: 2px; }
+.style-stamp-title { font-size: 26px; line-height: 1.1; color: #c0436f; }
+.style-stamp-name { font-size: 22px; line-height: 1.15; word-break: keep-all; }
+.style-stamp.animate { animation: style-stamp-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes style-stamp-pop { from { opacity: 0; transform: translateX(-50%) rotate(12deg) scale(1.7); } to { opacity: 1; transform: translateX(-50%) rotate(3deg) scale(1); } }
 
 /* ───── 시즌 완성 도장 ───── */
 .season-stamp { position: fixed; z-index: 40; left: 50%; top: 30%; transform: translateX(-50%) rotate(-4deg); pointer-events: none; display: grid; justify-items: center; gap: 2px; padding: 14px 26px 12px; border-radius: 26px; background: #fff7d8; border: 4px solid #e8a82e; color: #8a4b12; box-shadow: 0 8px 0 rgba(140, 90, 30, 0.25); font-weight: 900; }
@@ -397,7 +389,6 @@
 .season-banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 18px; background: #fff7d8; border: 3px solid #e8a82e; color: #8a4b12; font-weight: 800; flex: none; }
 .season-banner .season-banner-star { width: 26px; height: 26px; color: #f6c85a; flex: none; }
 .season-banner .season-banner-text { flex: 1; font-size: 16px; line-height: 1.2; word-break: keep-all; }
-.season-banner .jewelstar-phone { flex: none; filter: none; }
 .season-banner.animate { animation: banner-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 @keyframes banner-pop { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 

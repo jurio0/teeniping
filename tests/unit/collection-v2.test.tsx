@@ -300,14 +300,15 @@ describe('도감 전체 완성과 시즌 완성 연출', () => {
     expect(q('[data-testid="collection-complete"]')!.textContent).toContain('도감 완성');
     expect(all('[data-testid="season-star"]')).toHaveLength(SEASON_IDS.length);
   });
-  test('완성한 시즌을 열면 완성 띠가 보이고 그 시즌의 폰 꾸미기 보상 미리보기가 있다', async () => {
+  test('완성한 시즌을 열면 완성 띠가 보이고 이름이 적혀 있다 (폰 꾸미기 보상은 더 이상 없다)', async () => {
     const only = ofSeason('movie1')[0]!;
     await mount({ [only.id]: friend(only.id) });
     selectTab('movie1');
     const banner = q('[data-testid="season-complete-banner"]')!;
     expect(banner).not.toBeNull();
     expect(banner.textContent).toContain(SEASON_NAME_KO.movie1);
-    expect(banner.querySelector('svg.jewelstar-phone')).not.toBeNull();
+    expect(banner.querySelector('svg.jewelstar-phone')).toBeNull();
+    expect(banner.textContent).not.toContain('꾸미기');
   });
   test('완성하지 못한 시즌에는 완성 띠가 없다', async () => {
     await mount({ limeping: friend('limeping') });

@@ -104,7 +104,7 @@ test.describe('숨바꼭질 (가짜 AR: 데스크톱에서 흐름만 확인. 실
       await (window as any).__tp.seedFriends(['hachuping', 'limeping', 'museping']);
       const d = (window as any).__tp.controller.d;
       const cur = (await d.repo.load()).save;
-      await d.repo.commit({ ...cur, revision: cur.revision + 1, phone: { gem: 'pink', ribbon: 'pink', unlocked: ['gem:pink', 'ribbon:pink', 'gem:mint'] } });
+      await d.repo.commit({ ...cur, revision: cur.revision + 1, phone: { ...cur.phone, unlocked: [...cur.phone.unlocked, 'gem:mint'] } });
     });
     await page.goto('/?fakear=1');
     await page.waitForSelector('[data-testid="home"]');
