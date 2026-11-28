@@ -7,9 +7,12 @@ import {
   PATH_STONES,
   TREE_SPOTS,
   depthZ,
+  entityPct,
   gardenGrowth,
   pathCenterX,
+  pathHalfWidth,
   skyPhase,
+  SCENE_ASPECT,
 } from '../../src/core/gardenScene';
 
 describe('skyPhase', () => {
@@ -60,7 +63,7 @@ describe('앵커 표', () => {
   test('장식은 멀리와 가까이가 섞여 있고, 친구는 앞쪽 잔디에 선다', () => {
     const decoYs = DECO_ANCHORS.map((a) => a.yPct);
     expect(Math.min(...decoYs)).toBeLessThan(60);
-    expect(Math.max(...decoYs)).toBeGreaterThan(85);
+    expect(Math.max(...decoYs)).toBeGreaterThan(70);
     for (const f of FRIEND_ANCHORS) expect(f.yPct).toBeGreaterThan(75);
   });
 
@@ -82,8 +85,13 @@ describe('앵커 표', () => {
   test('꽃은 돌길 위에 피지 않는다', () => {
     for (const f of FLOWER_SPOTS) {
       expect(inScene(f)).toBe(true);
-      expect(Math.abs(f.xPct - pathCenterX(f.yPct))).toBeGreaterThan(8);
+      expect(Math.abs(f.xPct - pathCenterX(f.yPct))).toBeGreaterThan(pathHalfWidth(f.yPct) + 1);
     }
+  });
+
+  test('돌길은 앞에서 넓고 멀수록 좁다', () => {
+    expect(pathHalfWidth(98)).toBeGreaterThan(pathHalfWidth(70));
+    expect(pathHalfWidth(70)).toBeGreaterThan(pathHalfWidth(50));
   });
 });
 
@@ -95,6 +103,7 @@ describe('gardenGrowth', () => {
     for (let n = 1; n <= 175; n++) {
       const cur = gardenGrowth(n);
       for (const f of fields) expect(cur[f]).toBeGreaterThanOrEqual(prev[f]);
+      expect(Number(cur.rainbow)).toBeGreaterThanOrEqual(Number(prev.rainbow));
       prev = cur;
     }
   });
@@ -130,5 +139,16 @@ describe('gardenGrowth', () => {
     expect(max.flowers).toBeLessThanOrEqual(FLOWER_SPOTS.length);
     expect(max.trees).toBeLessThanOrEqual(TREE_SPOTS.length);
     expect(max.butterflies).toBeLessThanOrEqual(BUTTERFLY_SPOTS.length);
+  });
+});
+
+describe('그림 크기', () => {
+  test('앞쪽(큰 scale)일수록 크고, 그림 종류마다 기준 크기가 있다', () => {
+    expect(entityPct('friend', 1)).toBeGreaterThan(entityPct('friend', 0.6));
+    expect(entityPct('tree', 1)).toBeGreaterThan(entityPct('flower', 1));
+  });
+
+  test('풍경 상자는 가로로 약간 넓은 모양이다', () => {
+    expect(SCENE_ASPECT).toBeGreaterThan(1);
   });
 });

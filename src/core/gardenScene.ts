@@ -26,7 +26,7 @@ export interface Anchor {
 
 const HORIZON_Y = 40;
 const FRONT_Y = 96;
-const SCALE_FAR = 0.5;
+const SCALE_FAR = 0.6;
 const SCALE_NEAR = 1.1;
 
 /** 풍경 안 깊이(y)에서 크기를 유도한다. 앵커의 scale은 모두 이 함수로 만든다 */
@@ -43,10 +43,10 @@ export function depthZ(yPct: number): number {
 const at = (xPct: number, yPct: number): Anchor => ({ xPct, yPct, scale: depthScale(yPct) });
 
 /** 친구 3칸: 왼쪽에서 오른쪽 순서로 앞쪽 잔디에 선다 (가운데 친구는 돌길 위) */
-export const FRIEND_ANCHORS: readonly Anchor[] = [at(28, 91), at(50, 94), at(72, 91)];
+export const FRIEND_ANCHORS: readonly Anchor[] = [at(20, 91), at(50, 94), at(80, 91)];
 
-/** 장식 6칸: 먼 언덕 위 둘, 울타리 앞 둘, 가까운 잔디 둘 */
-export const DECO_ANCHORS: readonly Anchor[] = [at(14, 47), at(86, 49), at(32, 62), at(68, 64), at(10, 87), at(90, 88)];
+/** 장식 6칸: 울타리 바로 뒤 둘, 울타리 앞 둘, 가까운 잔디 둘 */
+export const DECO_ANCHORS: readonly Anchor[] = [at(18, 54), at(83, 55), at(30, 67), at(70, 68), at(13, 79), at(87, 80)];
 
 /** 구불구불한 돌길의 가운데 x. 앞(아래)에서 가운데, 먼 쪽에서 왼쪽으로 휜다 */
 export function pathCenterX(yPct: number): number {
@@ -56,12 +56,12 @@ export function pathCenterX(yPct: number): number {
 
 /** 돌길의 반쪽 폭. 멀수록 좁아진다 */
 export function pathHalfWidth(yPct: number): number {
-  return 3 + 0.25 * (Math.min(100, Math.max(44, yPct)) - 44);
+  return 2.6 + 0.16 * (Math.min(100, Math.max(44, yPct)) - 44);
 }
 
-export const PATH_TOP_Y = 44;
+export const PATH_TOP_Y = 46;
 
-export const PATH_STONES: readonly Anchor[] = [47, 52, 58, 64, 70, 77, 84, 91, 98].map((y, i) => at(pathCenterX(y) + (i % 2 === 0 ? -1.4 : 1.4), y));
+export const PATH_STONES: readonly Anchor[] = [52, 57, 63, 69, 76, 83, 90, 97].map((y, i) => at(pathCenterX(y) + (i % 2 === 0 ? -1.4 : 1.4), y));
 
 export interface FlowerSpot extends Anchor {
   /** 꽃잎 색 번호(팔레트 인덱스) */
@@ -71,11 +71,22 @@ export interface FlowerSpot extends Anchor {
 const flower = (x: number, y: number, hue: number): FlowerSpot => ({ ...at(x, y), hue });
 /** 꽃밭 자리. 풍성함이 커질수록 이 순서로 하나씩 더 핀다. 좌우가 번갈아 채워지게 늘어놓았다 */
 export const FLOWER_SPOTS: readonly FlowerSpot[] = [
-  flower(18, 74, 0), flower(80, 72, 1), flower(8, 66, 2), flower(88, 60, 3),
-  flower(24, 96, 3), flower(76, 97, 0), flower(14, 80, 1), flower(90, 78, 2),
-  flower(22, 56, 1), flower(68, 56, 0), flower(5, 94, 0), flower(95, 94, 1),
-  flower(36, 76, 2), flower(62, 76, 3),
+  flower(15, 73, 0), flower(83, 71, 1), flower(25, 75, 2), flower(73, 73, 3),
+  flower(20, 71.5, 1), flower(78, 70, 0), flower(6, 90, 3), flower(94, 91, 2),
+  flower(36, 80, 0), flower(67, 79, 1), flower(9, 63, 1), flower(92, 62, 0),
+  flower(30, 97, 2), flower(71, 98, 3),
 ];
+
+/** 꽃밭의 흙 자리. 꽃 앞쪽 몇 송이는 이 안에서 핀다 */
+export const FLOWER_BEDS: readonly { xPct: number; yPct: number; rx: number; ry: number }[] = [
+  { xPct: 20, yPct: 74, rx: 14, ry: 4.4 },
+  { xPct: 78, yPct: 72, rx: 13, ry: 4.2 },
+];
+
+/** 잔디 풀포기. 돌길 위에는 나지 않는다 */
+export const TUFT_SPOTS: readonly Anchor[] = Array.from({ length: 44 }, (_, i) => at(((i * 37 + 11) % 98) + 1, 52 + ((i * 23) % 47))).filter(
+  (t) => Math.abs(t.xPct - pathCenterX(t.yPct)) > pathHalfWidth(t.yPct) + 2,
+);
 
 export interface TreeSpot extends Anchor {
   kind: 'tree' | 'bush';
@@ -83,7 +94,7 @@ export interface TreeSpot extends Anchor {
 
 const tree = (x: number, y: number, kind: TreeSpot['kind']): TreeSpot => ({ ...at(x, y), kind });
 /** 언덕 위 나무와 덤불 자리. 첫 번째가 가장 큰 나무 */
-export const TREE_SPOTS: readonly TreeSpot[] = [tree(11, 44, 'tree'), tree(91, 43, 'tree'), tree(27, 38, 'tree'), tree(76, 38, 'bush'), tree(55, 36, 'bush')];
+export const TREE_SPOTS: readonly TreeSpot[] = [tree(6, 43, 'tree'), tree(94, 43, 'tree'), tree(34, 41, 'tree'), tree(68, 39, 'bush'), tree(52, 40, 'bush')];
 
 export interface Flight {
   xPct: number;
@@ -161,16 +172,23 @@ export const STAR_SPOTS: readonly Star[] = Array.from({ length: 22 }, (_, i) => 
   delayS: -((i * 0.37) % 3),
 }));
 
-/** 풍경 속 그림 종류마다 한 변의 기준 크기(풍경 짧은 변의 비율). 실제 크기는 깊이(scale)를 곱해 얻는다 */
-export const ENTITY_SIZE = { friend: 0.27, decoration: 0.26, tree: 0.42, bush: 0.2, flower: 0.075, butterfly: 0.06 } as const;
+/** 풍경 속 그림 종류마다 한 변의 기준 크기(풍경 폭의 비율). 실제 크기는 깊이(scale)를 곱해 얻는다 */
+export const ENTITY_SIZE = { friend: 0.25, decoration: 0.22, tree: 0.38, bush: 0.2, flower: 0.1, butterfly: 0.07 } as const;
 export type EntityKind = keyof typeof ENTITY_SIZE;
 
-export function entityPx(kind: EntityKind, scale: number, unitPx: number): number {
-  return Math.max(8, Math.round(ENTITY_SIZE[kind] * scale * unitPx));
+/** 풍경 상자의 가로/세로 비. 화면이 이 비로 상자를 만들고 그림 크기는 가로(폭)의 퍼센트로만 말한다 */
+export const SCENE_ASPECT = 1.1;
+
+/** 그림 한 변의 길이(풍경 폭의 퍼센트). 어디서도 크기를 따로 정하지 않고 이 함수를 읽는다 */
+export function entityPct(kind: EntityKind, scale: number): number {
+  return Math.round(ENTITY_SIZE[kind] * scale * 1000) / 10;
 }
 
 /** 울타리가 서 있는 깊이. 이보다 멀리 선 장식은 울타리 뒤로 가려진다 */
-export const FENCE_Y = 55.5;
+export const FENCE_Y = 58;
+
+/** 줄무늬 잔디의 줄 경계(y). 줄 사이 간격이 앞으로 갈수록 넓어져 원근이 생긴다 */
+export const LAWN_STRIPES: readonly number[] = [50, 54, 58, 63, 69, 76, 84, 92, 100];
 
 export interface GardenGrowth {
   /** 0(빈 정원)에서 5(가장 풍성)까지 */
@@ -181,6 +199,8 @@ export interface GardenGrowth {
   petals: number;
   fireflies: number;
   clouds: number;
+  /** 하늘에 무지개가 걸리는가. 친구를 많이 만난 정원의 선물 */
+  rainbow: boolean;
 }
 
 interface GrowthRow extends GardenGrowth {
@@ -189,12 +209,12 @@ interface GrowthRow extends GardenGrowth {
 }
 
 const GROWTH_TABLE: readonly GrowthRow[] = [
-  { minFriends: 0, tier: 0, flowers: 4, butterflies: 0, trees: 1, petals: 3, fireflies: 3, clouds: 1 },
-  { minFriends: 1, tier: 1, flowers: 6, butterflies: 1, trees: 2, petals: 4, fireflies: 5, clouds: 2 },
-  { minFriends: 5, tier: 2, flowers: 8, butterflies: 2, trees: 3, petals: 5, fireflies: 6, clouds: 2 },
-  { minFriends: 15, tier: 3, flowers: 10, butterflies: 3, trees: 4, petals: 6, fireflies: 8, clouds: 3 },
-  { minFriends: 40, tier: 4, flowers: 12, butterflies: 4, trees: 5, petals: 8, fireflies: 10, clouds: 3 },
-  { minFriends: 100, tier: 5, flowers: 14, butterflies: 5, trees: 5, petals: 10, fireflies: 12, clouds: 4 },
+  { minFriends: 0, tier: 0, flowers: 4, butterflies: 0, trees: 1, petals: 3, fireflies: 3, clouds: 1, rainbow: false },
+  { minFriends: 1, tier: 1, flowers: 6, butterflies: 1, trees: 2, petals: 4, fireflies: 5, clouds: 2, rainbow: false },
+  { minFriends: 5, tier: 2, flowers: 8, butterflies: 2, trees: 3, petals: 5, fireflies: 6, clouds: 2, rainbow: false },
+  { minFriends: 15, tier: 3, flowers: 10, butterflies: 3, trees: 4, petals: 6, fireflies: 8, clouds: 3, rainbow: false },
+  { minFriends: 40, tier: 4, flowers: 12, butterflies: 4, trees: 5, petals: 8, fireflies: 10, clouds: 3, rainbow: true },
+  { minFriends: 100, tier: 5, flowers: 14, butterflies: 5, trees: 5, petals: 10, fireflies: 12, clouds: 4, rainbow: true },
 ];
 
 /** 만난 친구 수 → 풍경의 풍성함. 친구를 모을수록 정원이 자란다 */
