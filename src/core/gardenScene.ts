@@ -43,7 +43,23 @@ export function depthZ(yPct: number): number {
 const at = (xPct: number, yPct: number): Anchor => ({ xPct, yPct, scale: depthScale(yPct) });
 
 /** 친구 3칸: 왼쪽에서 오른쪽 순서로 앞쪽 잔디에 선다 (가운데 친구는 돌길 위) */
-export const FRIEND_ANCHORS: readonly Anchor[] = [at(20, 91), at(50, 94), at(80, 91)];
+export const FRIEND_ANCHORS: readonly Anchor[] = [at(22, 91), at(50, 94), at(78, 91)];
+
+export interface Stroll {
+  /** 좌우로 거니는 폭(풍경 폭의 퍼센트) */
+  rangePct: number;
+  durS: number;
+  delayS: number;
+  /** 숨쉬는 박자가 서로 어긋나도록 */
+  breatheDelayS: number;
+}
+
+/** 친구 칸마다 거니는 박자. 셋이 동시에 같은 동작을 하지 않게 어긋나 있다 */
+export const FRIEND_STROLL: readonly Stroll[] = [
+  { rangePct: 4, durS: 17, delayS: -3, breatheDelayS: 0 },
+  { rangePct: 3, durS: 23, delayS: -11, breatheDelayS: -1.1 },
+  { rangePct: 4.5, durS: 19, delayS: -7, breatheDelayS: -2.2 },
+];
 
 /** 장식 6칸: 울타리 바로 뒤 둘, 울타리 앞 둘, 가까운 잔디 둘 */
 export const DECO_ANCHORS: readonly Anchor[] = [at(18, 54), at(83, 55), at(30, 67), at(70, 68), at(13, 79), at(87, 80)];
@@ -176,10 +192,7 @@ export const STAR_SPOTS: readonly Star[] = Array.from({ length: 22 }, (_, i) => 
 export const ENTITY_SIZE = { friend: 0.25, decoration: 0.22, tree: 0.38, bush: 0.2, flower: 0.1, butterfly: 0.07 } as const;
 export type EntityKind = keyof typeof ENTITY_SIZE;
 
-/** 풍경 상자의 가로/세로 비. 화면이 이 비로 상자를 만들고 그림 크기는 가로(폭)의 퍼센트로만 말한다 */
-export const SCENE_ASPECT = 1.1;
-
-/** 그림 한 변의 길이(풍경 폭의 퍼센트). 어디서도 크기를 따로 정하지 않고 이 함수를 읽는다 */
+/** 그림 한 변의 길이(풍경 폭의 퍼센트). 화면은 크기를 따로 정하지 않고 이 함수를 읽는다 */
 export function entityPct(kind: EntityKind, scale: number): number {
   return Math.round(ENTITY_SIZE[kind] * scale * 1000) / 10;
 }

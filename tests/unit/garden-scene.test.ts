@@ -4,6 +4,7 @@ import {
   DECO_ANCHORS,
   FLOWER_SPOTS,
   FRIEND_ANCHORS,
+  FRIEND_STROLL,
   PATH_STONES,
   TREE_SPOTS,
   depthZ,
@@ -12,7 +13,6 @@ import {
   pathCenterX,
   pathHalfWidth,
   skyPhase,
-  SCENE_ASPECT,
 } from '../../src/core/gardenScene';
 
 describe('skyPhase', () => {
@@ -70,6 +70,11 @@ describe('앵커 표', () => {
   test('친구는 왼쪽에서 오른쪽 순서로 선다 (인접 친구 규칙이 눈에 보이는 이웃과 같다)', () => {
     const xs = FRIEND_ANCHORS.map((a) => a.xPct);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
+  });
+
+  test('친구마다 거니는 박자가 있고 서로 달라 한꺼번에 움직이지 않는다', () => {
+    expect(FRIEND_STROLL).toHaveLength(FRIEND_ANCHORS.length);
+    expect(new Set(FRIEND_STROLL.map((s) => s.delayS)).size).toBe(FRIEND_STROLL.length);
   });
 
   test('돌길 돌멩이는 길 가운데를 따라 앞으로 갈수록 커진다', () => {
@@ -146,9 +151,5 @@ describe('그림 크기', () => {
   test('앞쪽(큰 scale)일수록 크고, 그림 종류마다 기준 크기가 있다', () => {
     expect(entityPct('friend', 1)).toBeGreaterThan(entityPct('friend', 0.6));
     expect(entityPct('tree', 1)).toBeGreaterThan(entityPct('flower', 1));
-  });
-
-  test('풍경 상자는 가로로 약간 넓은 모양이다', () => {
-    expect(SCENE_ASPECT).toBeGreaterThan(1);
   });
 });
