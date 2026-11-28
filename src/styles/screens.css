@@ -1,19 +1,7 @@
 /* 홈 */
 .home-hero { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
 .home-hero img { max-height: 36dvh; width: auto; max-width: 70%; filter: drop-shadow(0 8px 0 rgba(109, 70, 95, 0.12)); }
-.garden-preview {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--radius-card);
-  background: linear-gradient(var(--mint), #e9f7ef);
-  min-height: 150px;
-}
-.garden-preview img { max-height: 120px; width: auto; }
-.garden-preview .photo-card img, .slot .photo-card img, .dex-cell .photo-card img, .hunt-slot .photo-card img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.dex-cell .photo-card img, .hunt-slot .photo-card img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
 .gear-btn { position: absolute; top: calc(var(--safe-top) + 8px); right: calc(var(--safe-right) + 8px); min-height: var(--touch-min); min-width: var(--touch-min); border: 0; border-radius: 50%; background: var(--hud); color: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow-toy); }
 .gear-btn > svg:not(.gear-ring) { width: 30px; height: 30px; }
 .gear-btn[data-holding='true'] { background: var(--yellow); }
@@ -58,19 +46,6 @@
 .reward-option[aria-pressed='true'] { border-color: var(--pink-deep); background: var(--yellow); }
 .deco-art { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; }
 .deco-art svg { width: 44px; height: 44px; }
-
-/* 정원 */
-.garden-stage { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; border-radius: var(--radius-card); background: linear-gradient(var(--mint), #e9f7ef); }
-.slot { min-height: var(--touch-min); min-width: var(--touch-min); border-radius: 18px; border: 3px dashed rgba(73, 53, 79, 0.25); background: rgba(255, 255, 255, 0.5); display: grid; place-items: center; font-weight: 700; cursor: pointer; padding: 4px; }
-.slot[data-target='true'] { border-style: solid; border-color: var(--pink-deep); background: var(--yellow); animation: glow 1.2s ease-in-out infinite; }
-/* 가로로 넓은 캐릭터(쌍둥이 등)가 좁은 칸을 넘치지 않게: 폭이 칸을 넘으면 비율을 유지한 채 줄어든다 */
-.slot img { max-height: 84px; max-width: 100%; width: auto; object-fit: contain; }
-@keyframes glow { 50% { box-shadow: 0 0 0 6px rgba(245, 138, 181, 0.45); } }
-.friend-bounce { animation: bounce 0.5s ease; }
-@keyframes bounce { 40% { transform: translateY(-10px) rotate(-3deg); } }
-.pair-wiggle { animation: wiggle 1s ease; }
-@keyframes wiggle { 20%, 60% { transform: rotate(-6deg); } 40%, 80% { transform: rotate(6deg); } }
-.garden-view-only .editor { display: none; }
 
 /* 보호자 패널 */
 .parent-panel { position: absolute; inset: 0; z-index: 20; background: var(--cream); display: flex; flex-direction: column; }
@@ -172,14 +147,6 @@
 .caption.in-stage { position: absolute; top: calc(var(--safe-top) + 150px); bottom: auto; }
 .option.hint[disabled] { opacity: 1; }
 
-/* 정원 편집 */
-.garden-screen { position: relative; }
-.garden-stage[data-world='w1'] { background: linear-gradient(#fdf1ff, var(--mint)); }
-.deco-stage { margin-top: 0; }
-.garden-stage .slot { flex-direction: column; gap: 2px; }
-.garden-view-only .editor { display: none; }
-.garden-view-only .slot { border-color: transparent; background: transparent; }
-
 /* 정원에서는 자막을 화면 위쪽에 둬서 보관함 버튼처럼 보이지 않게 한다 */
 
 
@@ -232,13 +199,6 @@
 .hunt-portrait .magic-card-name { font-size: 16px; }
 .app[data-ar='true'] .hunt-encounter .hud-bottom { margin-top: auto; }
 
-/* 정원: 작은 폰(360×740)에서도 아래 버튼이 보이도록 */
-.garden-screen .reward-option { min-height: 96px; }
-.garden-screen > .row { flex-wrap: nowrap; }
-.garden-screen > .row .btn { padding: 0 12px; font-size: 19px; white-space: nowrap; }
-.garden-screen > .row .btn-primary { flex: 3; }
-.garden-screen > .row .btn:not(.btn-primary) { flex: 2; }
-
 /* 마법 하트 그리기: 정사각 영역(폰 폭의 80%, 최대 360px). 터치 제스처를 스크롤로 빼앗기지 않는다 */
 .heart-draw { position: relative; width: min(80vw, 360px); aspect-ratio: 1; min-width: 64px; min-height: 64px; margin: 0 auto; border-radius: var(--radius-card); background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 3px rgba(245, 138, 181, 0.25); touch-action: none; user-select: none; }
 .heart-draw-svg { position: absolute; inset: 6%; width: 88%; height: 88%; pointer-events: none; overflow: visible; }
@@ -275,12 +235,7 @@
 .complete-dex { align-self: center; }
 
 /* 사각 사진/이름 카드(뮤즈핑·디바핑 등)가 어느 작은 칸에 들어가도 칸 밖으로 넘치거나 이웃과 겹치지 않는다 */
-.slot, .hunt-slot, .dex-cell { overflow: hidden; }
-.slot { min-width: 0; }
-.slot .magic-card { max-width: 100%; max-height: 100%; padding: 4px 6px; gap: 2px; box-shadow: none; }
-.slot .magic-card img { max-height: 64px; max-width: 100%; object-fit: cover; }
-.slot .photo-card, .garden-preview .photo-card { max-width: 100%; }
-.slot .magic-card-name { font-size: 14px; line-height: 1.1; word-break: keep-all; text-align: center; }
+.hunt-slot, .dex-cell { overflow: hidden; }
 .dex-cell .magic-card { max-width: 100%; padding: 2px; gap: 0; box-shadow: none; background: transparent; }
 .dex-cell .magic-card img { max-height: 54px; object-fit: cover; }
 .dex-cell .magic-card-name { display: none; } /* 도감 칸은 아래에 이름 줄(.dex-name)이 따로 있다 */
@@ -291,11 +246,7 @@
 /* 사진 카드는 모양이 제각각(뮤즈핑 가로, 디바핑 세로)이다. 어디서나 같은 정사각 프레임으로 맞춰 보여 준다(표시용 크롭, 원본은 그대로) */
 .photo-card { display: inline-block; overflow: hidden; border-radius: 18px; border: 3px solid #fff; box-shadow: var(--shadow-toy); background: var(--lavender); line-height: 0; }
 .photo-card img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
-.garden-preview .magic-card, .garden-preview .photo-card { max-height: 120px; }
-.garden-preview .magic-card { padding: 6px 10px; }
-.garden-preview .magic-card img { max-height: 90px; object-fit: cover; }
-.garden-preview .magic-card-name { font-size: 16px; white-space: nowrap; }
-.slot .magic-card-name, .dex-name { white-space: nowrap; }
+.dex-name { white-space: nowrap; }
 .dex-cell.twin .dex-name { white-space: normal; }
 
 /* ───── 연출 (규칙 없음. 움직임 줄이기가 켜지면 클래스를 붙이지 않거나 렌더하지 않는다) ───── */
@@ -310,7 +261,6 @@
 /* 장식 그림(정원 칸·보관함·선물 화면). 그림은 SVG라 어떤 크기에서도 또렷하다 */
 .deco-svg { display: inline-grid; place-items: center; flex: none; }
 .deco-svg svg { display: block; overflow: visible; }
-.slot .deco-svg { max-width: 100%; }
 .reward-option .deco-svg { margin-bottom: 2px; }
 .deco-sway { animation: deco-sway 3.6s ease-in-out infinite; transform-origin: 50% 90%; }
 .deco-twinkle { animation: deco-twinkle 2.4s ease-in-out infinite; }
