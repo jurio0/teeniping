@@ -171,7 +171,8 @@ span.g-spot { pointer-events: none; }
 .g-spot:focus-visible { outline: 4px solid var(--lavender); outline-offset: 2px; }
 .g-spot-ent[data-empty='true'] .g-spot { pointer-events: none; }
 .editing .g-spot-ent[data-empty='true'] .g-spot { pointer-events: auto; }
-.g-deco-art, .g-sprite { position: absolute; inset: 0; display: grid; place-items: end center; }
+.g-sprite { position: absolute; inset: 0; display: grid; place-items: end center; }
+.g-deco-art { position: absolute; inset: 4% 4% 7%; display: grid; place-items: end center; }
 .g-deco-art .deco-svg { width: 90% !important; height: 90% !important; }
 .g-deco-art { transform-origin: 50% 100%; }
 .g-sprite { transform-origin: 50% 100%; animation: g-breathe 3.4s ease-in-out infinite; }

@@ -125,7 +125,7 @@ export function Garden({ onParent }: { onParent: () => void }) {
 
       <GardenScene save={save} content={content} interact={interact} />
 
-      <div className="g-editor editor">
+      <div className="g-editor">
         <div className="g-editor-head">
           <h2>{selected ? '빛나는 자리를 눌러 줘' : '꾸미기'}</h2>
           {selected && (

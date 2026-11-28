@@ -20,9 +20,9 @@ async function problems(page: Page): Promise<string[]> {
       // 스크롤되는 화면(.screen의 overflow-y: auto) 안의 버튼이 세로로 보이는 영역 밖인 것은 스크롤하면 닿으므로 잘림이 아니다. 가로로 넘치는 것만 잘림이다
       const scroller = b.closest('.screen') as HTMLElement | null;
       const scrolls = !!scroller && scroller.scrollHeight > scroller.clientHeight + 1;
-      // 시즌 탭 줄과 도감 칸 목록은 일부러 스크롤된다: 그 안에서 보이는 영역 밖에 있는 것은 아직 안 보일 뿐이다.
+      // 시즌 탭 줄, 도감 칸 목록, 정원 보관함 띠는 일부러 스크롤된다: 그 안에서 보이는 영역 밖에 있는 것은 아직 안 보일 뿐이다.
       // 대신 스크롤 영역 자체가 화면 안에 있는지와, 영역 안에서 보이는 것이 잘리지 않는지를 본다
-      const inner = b.closest('.season-tabs, .dex-scroll') as HTMLElement | null;
+      const inner = b.closest('.season-tabs, .dex-scroll, .g-inv') as HTMLElement | null;
       if (inner) {
         const ir = rect(inner);
         if (ir.left < -0.5 || ir.right > W + 0.5) out.push(`스크롤 영역이 화면 밖: ${inner.className}`);
